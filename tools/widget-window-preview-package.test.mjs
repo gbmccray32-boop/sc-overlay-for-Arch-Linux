@@ -143,11 +143,27 @@ runApplyMouse();
 assert.deepEqual(calls.pop(), [canvas, false], "ordinary Canvas interaction still works outside native arrange");
 assert.match(main, /"overlay:drag-lock", \(_e, on\) => \{\s*if \(nativeWidgetArrangeActive\(\)\) return;/);
 
+assert.match(main, /widgetWindowPreview\?\.enabled\(\) \? "#nativeWidgetPreview=1" : ""/);
+assert.match(main, /function focusLinuxInteractiveWindow\(_targetKind\) \{\s*if \(process.platform !== "linux" \|\| nativeWidgetArrangeActive\(\)\) return;/);
+const canvasScript = read(preview, "app/server/overlay/canvas.js");
+const patchNotesGuard = canvasScript.match(/^    if \(!new URLSearchParams\(location.hash.slice\(1\)\).+showWhatsNew\(false\);$/m)?.[0];
+assert.ok(patchNotesGuard);
+for (const [hash, expectedCalls] of [["#nativeWidgetPreview=1", []], ["", [false]]]) {
+  const patchNotesCalls = [];
+  vm.runInNewContext(patchNotesGuard, {
+    URLSearchParams,
+    location: { hash },
+    showWhatsNew: (force) => patchNotesCalls.push(force),
+  });
+  assert.deepEqual(patchNotesCalls, expectedCalls);
+}
+assert.match(canvasScript, /window\.__showWhatsNew\?\.\(true\)/, "manual patch notes remain available");
+
 const allowed = new Set([
   "ALPHA23-PROVENANCE.json", "FIELD-TEST.md", "README.md", "app/package-lock.json", "app/package.json",
   "app/electron/main.cjs", "app/electron/rapidocr-worker.cjs", "app/electron/widget-window-manager.cjs", "app/electron/widget-window-log-preload.cjs",
   "app/electron/widget-window-bindingchart-preload.cjs", "app/server/overlay/logview.html", "app/server/overlay/bindingwidget.html",
-  "app/electron/widget-window-scfeed-preload.cjs", "app/server/overlay/scfeed.html",
+  "app/electron/widget-window-scfeed-preload.cjs", "app/server/overlay/scfeed.html", "app/server/overlay/canvas.js",
   "bin/sc-blueprint-tracker-window-preview", "SHA256SUMS",
 ]);
 const baseFiles = new Set(walk(base));

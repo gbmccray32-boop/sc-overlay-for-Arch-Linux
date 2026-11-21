@@ -387,6 +387,18 @@ export function portWidgetWindowPreviewMain(input) {
   );
   main = mustReplace(
     main,
+    'const hudUrl = `${HUD_URL}?v=${Date.now()}${AMD_COMPAT ? "&lite=1" : ""}`;',
+    'const hudUrl = `${HUD_URL}?v=${Date.now()}${AMD_COMPAT ? "&lite=1" : ""}${widgetWindowPreview?.enabled() ? "#nativeWidgetPreview=1" : ""}`;',
+    "mark Preview Canvas launches, including lazy startup on F",
+  );
+  main = mustReplace(
+    main,
+    'function focusLinuxInteractiveWindow(_targetKind) {\n  if (process.platform !== "linux") return;',
+    'function focusLinuxInteractiveWindow(_targetKind) {\n  if (process.platform !== "linux" || nativeWidgetArrangeActive()) return;',
+    "deferred modal focus cannot interrupt native arrange",
+  );
+  main = mustReplace(
+    main,
     "function applyMouse() {\n  if (!overlay) return;",
     `function applyMouse() {
   if (!overlay) return;

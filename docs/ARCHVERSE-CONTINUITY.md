@@ -80,6 +80,17 @@ window in both cases. The release 2 capture, OCR worker and sidecar payloads wer
 Mission & BP Tracker still shares the Canvas renderer's typing, preferences and OCR
 controls. Next, split its panel from the Canvas shell without losing those controls.
 
+### Preview 10 What’s New startup fix
+
+In Omarchy field testing, the log showed the first F press creating the Canvas during
+native arrange mode just before the reported What’s New popup and desktop input loss.
+The automatic Canvas patch notes request the same modal input and focus as the HUD hub.
+Release 4 leaves automatic patch notes off in the native preview and keeps manual access
+from the hub. Deferred Canvas focus requests are blocked during native arrangement.
+The package tests verify the preview and ordinary launch cases. The Linux bridge,
+Gamescope pointer and hotkey checks passed. Capture, RapidOCR and the sidecar matched
+release 3 byte for byte. The exact cursor-loss sequence still requires an Omarchy retest.
+
 ## Candidate 19 multi-window migration foundation — September 28, 2026
 
 Work branch: `agent/candidate19-multi-window-foundation`, based exactly on Candidate 19 commit
