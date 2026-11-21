@@ -4,13 +4,15 @@ const path = require("node:path");
 const fs = require("node:fs");
 
 const PREVIEW_MODE = "preview";
+const NATIVE_ONLY_MODE = "native-only";
 const WINDOW_TITLE_PREFIX = "ArchVerse Widget";
 const WINDOW_ID_PATTERN = /^[a-z][A-Za-z0-9]*$/;
 const PAGE_PATTERN = /^[a-z0-9][a-z0-9-]*\.html$/;
 
 function widgetWindowMode({ platform = process.platform, env = process.env } = {}) {
   if (platform !== "linux") return "canvas";
-  return env.SC_TRACKER_WIDGET_WINDOWS === PREVIEW_MODE ? PREVIEW_MODE : "canvas";
+  const mode = env.SC_TRACKER_WIDGET_WINDOWS;
+  return mode === PREVIEW_MODE || mode === NATIVE_ONLY_MODE ? mode : "canvas";
 }
 
 function nativeWaylandRequested(env = process.env) {
@@ -108,7 +110,7 @@ class WidgetWindowManager {
   }
 
   enabled() {
-    return this.mode === PREVIEW_MODE;
+    return this.mode !== "canvas";
   }
 
   stackingOwner() {
@@ -186,6 +188,10 @@ class WidgetWindowManager {
     const entry = this.windows.get(id);
     const win = entry?.window;
     if (!entry || !win || win.isDestroyed?.()) return false;
+    if (this.mode === NATIVE_ONLY_MODE && !entry.requestedVisible) {
+      this.windows.delete(id);
+      this.windows.set(id, entry);
+    }
     entry.requestedVisible = true;
     if (typeof win.showInactive === "function") win.showInactive();
     else win.show();
@@ -198,7 +204,11 @@ class WidgetWindowManager {
     if (!entry || !win || win.isDestroyed?.()) return false;
     entry.requestedVisible = false;
     if (this.heldWindowId === id) this.heldWindowId = null;
-    if (!this.arrangeMode) {
+    if (this.mode === NATIVE_ONLY_MODE) {
+      this.endDrag(id);
+      this.endResize(id);
+    }
+    if (!this.arrangeMode || this.mode === NATIVE_ONLY_MODE) {
       this.setInteractive(id, false);
       win.hide();
     }
@@ -241,7 +251,8 @@ class WidgetWindowManager {
 
   containsPoint(id, point) {
     const entry = this.windows.get(id);
-    if (!entry || (!this.arrangeMode && (entry.requestedVisible !== true || entry.contentActive !== true))) return false;
+    if (!entry || (this.mode === NATIVE_ONLY_MODE && entry.requestedVisible !== true)) return false;
+    if (!this.arrangeMode && (entry.requestedVisible !== true || entry.contentActive !== true)) return false;
     return pointInsideBounds(point, this.bounds(id));
   }
 
@@ -264,28 +275,39 @@ class WidgetWindowManager {
   }
 
   updateHeldPointer(point, held) {
+    const previous = this.heldWindowId;
     this.heldPointer = held === true ? point : null;
     if (held !== true) this.heldWindowId = null;
+    if (this.mode === NATIVE_ONLY_MODE && !this.containsPoint(this.heldWindowId, point)) this.heldWindowId = null;
     let hit = this.heldWindowId;
     if (!hit && held === true) {
-      for (const [id] of this.windows) {
+      const ids = this.mode === NATIVE_ONLY_MODE ? [...this.windows.keys()].reverse() : this.windows.keys();
+      for (const id of ids) {
         if (this.containsPoint(id, point)) {
           hit = id;
           this.heldWindowId = id;
-          this.logger.log?.(`[widget-window] ${id} latched until interaction-key release`);
+          this.logger.log?.(this.mode === NATIVE_ONLY_MODE
+            ? `[widget-window] ${id} hovered with F held`
+            : `[widget-window] ${id} latched until interaction-key release`);
           break;
         }
       }
     }
     for (const [id] of this.windows) {
       const inside = held === true && id === hit;
-      this.setInteractive(id, this.arrangeMode || inside);
-      if (inside) {
+      this.setInteractive(id, inside || (this.arrangeMode && this.mode !== NATIVE_ONLY_MODE));
+      if (inside && this.mode !== NATIVE_ONLY_MODE) {
         const win = this.get(id);
         if (typeof win?.showInactive === "function") win.showInactive();
         else win?.show?.();
         win?.moveTop?.();
       }
+    }
+    if (this.mode === NATIVE_ONLY_MODE && hit && hit !== previous) {
+      const entry = this.windows.get(hit);
+      this.windows.delete(hit);
+      this.windows.set(hit, entry);
+      entry.window.moveTop?.();
     }
     return hit;
   }
@@ -302,11 +324,12 @@ class WidgetWindowManager {
       if (!win || win.isDestroyed?.()) continue;
       win.setMovable?.(this.arrangeMode);
       win.setResizable?.(this.arrangeMode);
-      if (entry.interactive === this.arrangeMode) this.sendState(id);
-      else this.setInteractive(id, this.arrangeMode);
+      const interactive = this.arrangeMode && this.mode !== NATIVE_ONLY_MODE;
+      if (entry.interactive === interactive) this.sendState(id);
+      else this.setInteractive(id, interactive);
       win.setFocusable?.(false);
       win.moveTop?.();
-      if (this.arrangeMode) {
+      if (this.arrangeMode && (this.mode !== NATIVE_ONLY_MODE || entry.requestedVisible)) {
         if (typeof win.showInactive === "function") win.showInactive();
         else win.show?.();
       } else if (entry?.requestedVisible !== true) {
@@ -446,7 +469,7 @@ class WidgetWindowManager {
     if (!this.layoutPath) return;
     if (this.saveTimer) clearTimeout(this.saveTimer);
     this.saveTimer = null;
-    const value = {};
+    const value = this.mode === NATIVE_ONLY_MODE ? { ...this.readLayout() } : {};
     for (const [id] of this.windows) {
       const bounds = this.bounds(id);
       if (bounds) value[id] = bounds;

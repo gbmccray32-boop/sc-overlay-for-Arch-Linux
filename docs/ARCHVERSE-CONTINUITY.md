@@ -104,6 +104,23 @@ Packaged regression and Linux bridge checks passed. The user requested all widge
 become independently movable, with optional tab groups. This input fix does not
 complete that migration. Mission & BP Tracker remains the next migration target.
 
+### Preview 10 native-only test
+
+Release 6 starts without a desktop Canvas from the Arch launcher. The native-only
+pointer gate picks a visible widget only while F is physically held and the pointer
+is inside its bounds. Leaving the bounds or releasing F restores click-through. This
+also applies during Shift+F6 arrange mode. Existing native widgets and standalone
+panels use individual windows with their own appearance and geometry. The test layout
+is stored separately from the earlier preview layout.
+
+The packaged regression and window-manager tests passed. An isolated Hyprland launch
+created Mission & BP Tracker, Infographic Viewer, Mining Scanner, Journal and Log
+without mapping the Overlay Manager and started the log watcher. Capture and sidecar
+payloads stayed byte-identical. Live game click-through and fullscreen stacking need
+field checks. The standalone widgets do not yet provide Canvas-specific typing, OCR
+indicators and setup, browser views, native tab groups, or a native Unlock Alert.
+The earlier launchers remain in the portable archive for comparison.
+
 ## Candidate 19 multi-window migration foundation — September 28, 2026
 
 Work branch: `agent/candidate19-multi-window-foundation`, based exactly on Candidate 19 commit

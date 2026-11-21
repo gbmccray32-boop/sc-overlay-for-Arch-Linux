@@ -6,4 +6,4 @@ if [[ -z "${DISPLAY:-}" ]]; then
   exit 1
 fi
 export SC_TRACKER_CONFIG_DIR="${SC_TRACKER_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/sc-blueprint-tracker-preview10}"
-exec /opt/archverse-overlay-preview10/bin/sc-blueprint-tracker-window-preview "$@"
+exec /opt/archverse-overlay-preview10/bin/sc-blueprint-tracker-window-preview --native-only "$@"

@@ -1,3 +1,5 @@
+import { standaloneWidgets } from "./widget-window-standalone.mjs";
+
 const mustReplace = (source, before, after, label) => {
   const count = source.split(before).length - 1;
   if (count !== 1) throw new Error(`${label}: expected one anchor, found ${count}`);
@@ -8,10 +10,64 @@ const previewRuntime = `// ARCHVERSE_WIDGET_WINDOW_PREVIEW_RUNTIME
 let widgetWindowPreviewIpcReady = false;
 let widgetWindowPreviewPointerTimer = null;
 let widgetWindowPreviewArrangeToggleAt = 0;
+let nativeOnlyPointerTimer = null;
+const standaloneNativeWidgets = ${JSON.stringify(standaloneWidgets)};
+function nativeOnlyWidgetMode() {
+  return process.platform === "linux" && process.env.SC_TRACKER_WIDGET_WINDOWS === "native-only";
+}
+function updateNativeOnlyPointer() {
+  let point = null;
+  try { point = screen.getCursorScreenPoint(); } catch { /* no usable pointer sample */ }
+  const previous = widgetWindowPreview?.heldInteractionId();
+  const hit = widgetWindowPreview?.updateHeldPointer(point, nativeOnlyPointerTimer !== null);
+  if (previous && hit !== previous) {
+    stopWidgetWindowPreviewPointerOperation();
+    widgetWindowPreview?.endDrag(previous);
+    widgetWindowPreview?.endResize(previous);
+  }
+}
+function stopNativeOnlyPointer() {
+  if (nativeOnlyPointerTimer !== null) clearInterval(nativeOnlyPointerTimer);
+  nativeOnlyPointerTimer = null;
+  stopWidgetWindowPreviewPointerOperation();
+  widgetWindowPreview?.endDrag();
+  widgetWindowPreview?.endResize();
+  widgetWindowPreview?.updateHeldPointer(null, false);
+}
+function syncStandaloneNativeWidget(id, on) {
+  if (!nativeOnlyWidgetMode()) return false;
+  if (!widgetWindowPreview?.enabled()) return true;
+  if (!overlayEnabled || !on) {
+    widgetWindowPreview.hide(id);
+    return true;
+  }
+  const definition = standaloneNativeWidgets[id];
+  if (!widgetWindowPreview.get(id)) {
+    const zone = centeredDefaultZone();
+    const offset = Object.keys(standaloneNativeWidgets).indexOf(id) * 28;
+    widgetWindowPreview.create({
+      id, title: definition.title, page: "widget-window-standalone.html",
+      bounds: { x: zone.x + 36 + offset, y: zone.y + 48 + offset, width: definition.width, height: definition.height },
+    });
+  }
+  widgetWindowPreview.show(id);
+  return true;
+}
+function refreshNativeOnlyVisibility() {
+  syncStandaloneNativeWidget("blueprint", true);
+  const states = widgetStatesSnapshot();
+  for (const id of Object.keys(standaloneNativeWidgets)) {
+    if (id !== "blueprint") syncStandaloneNativeWidget(id, states[id] === true);
+  }
+  syncNativeLogWindow(logViewVisible);
+  syncNativeBindingChartWindow(bindingChartVisible);
+  syncNativeScFeedWindow(scFeedVisible);
+}
 const nativePreviewWidgetIds = ["logView", "bindingChart", "scFeed"];
 
 function nativePreviewOwnsWidget(id) {
   if (!widgetWindowPreview?.enabled()) return false;
+  if (nativeOnlyWidgetMode()) return true;
   const groups = readWidgets()?.__groups?.list;
   // Existing tab groups continue to share their Canvas frame during the migration.
   return !Array.isArray(groups) || !groups.some((group) =>
@@ -107,7 +163,7 @@ function registerWidgetWindowPreviewIpc() {
   if (widgetWindowPreviewIpcReady) return;
   widgetWindowPreviewIpcReady = true;
   const nativeWidgetIdForSender = (event) => {
-    for (const id of nativePreviewWidgetIds) {
+    for (const id of [...nativePreviewWidgetIds, ...Object.keys(standaloneNativeWidgets)]) {
       if (event?.sender === widgetWindowPreview?.get(id)?.webContents) return id;
     }
     return null;
@@ -143,6 +199,7 @@ function registerWidgetWindowPreviewIpc() {
     if (action === "reset") return resetNativeWidgetAppearance(id);
     if (action === "arrange") { setMoveMode(true); return nativeWidgetAppearanceState(id); }
     if (action === "overlay-menu") {
+      if (nativeOnlyWidgetMode()) { openSettingsSurface(); return nativeWidgetAppearanceState(id); }
       try { overlay?.webContents.send("overlay:summon-cog"); } catch {}
       return nativeWidgetAppearanceState(id);
     }
@@ -172,6 +229,7 @@ function registerWidgetWindowPreviewIpc() {
   ipcMain.on("widget-window:drag", (event, value) => {
     const id = nativeWidgetIdForSender(event);
     if (!id || !value || typeof value !== "object") return;
+    if (nativeOnlyWidgetMode() && value.phase !== "end" && !widgetWindowPreview.state(id)?.interactive) return;
     const point = { x: Number(value.x), y: Number(value.y) };
     if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
     if (value.phase === "start") startWidgetWindowPreviewDrag(id, point);
@@ -181,6 +239,7 @@ function registerWidgetWindowPreviewIpc() {
   ipcMain.on("widget-window:resize", (event, value) => {
     const id = nativeWidgetIdForSender(event);
     if (!id || !value || typeof value !== "object") return;
+    if (nativeOnlyWidgetMode() && value.phase !== "end" && !widgetWindowPreview.state(id)?.interactive) return;
     const point = { x: Number(value.x), y: Number(value.y) };
     if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
     if (value.phase === "start") startWidgetWindowPreviewResize(id, point);
@@ -198,7 +257,7 @@ function ensureNativeLogWindow() {
     bounds: { x: zone.x + 40, y: zone.y + 60, width: 520, height: 420 },
   });
   win?.webContents?.once("did-finish-load", () => {
-    if (logViewVisible && nativePreviewOwnsWidget("logView")) widgetWindowPreview.show("logView");
+    if (logViewVisible && (!nativeOnlyWidgetMode() || overlayEnabled) && nativePreviewOwnsWidget("logView")) widgetWindowPreview.show("logView");
     widgetWindowPreview.sendState("logView");
     console.log("[widget-window] native Log loaded; Canvas copy disabled; native menus restored; filter typing remains deferred");
   });
@@ -209,7 +268,7 @@ function syncNativeLogWindow(on) {
     widgetWindowPreview?.hide("logView");
     return false;
   }
-  if (on) {
+  if (on && (!nativeOnlyWidgetMode() || overlayEnabled)) {
     ensureNativeLogWindow();
     widgetWindowPreview.show("logView");
   } else {
@@ -228,7 +287,7 @@ function ensureNativeBindingChartWindow() {
     bounds: { x: zone.x + 600, y: zone.y + 60, width: 620, height: 340 },
   });
   win?.webContents?.once("did-finish-load", () => {
-    if (bindingChartVisible && nativePreviewOwnsWidget("bindingChart")) widgetWindowPreview.show("bindingChart");
+    if (bindingChartVisible && (!nativeOnlyWidgetMode() || overlayEnabled) && nativePreviewOwnsWidget("bindingChart")) widgetWindowPreview.show("bindingChart");
     widgetWindowPreview.sendState("bindingChart");
     console.log("[widget-window] native Infographic Viewer loaded; Canvas copy disabled; reference controls and native menus active");
   });
@@ -239,7 +298,7 @@ function syncNativeBindingChartWindow(on) {
     widgetWindowPreview?.hide("bindingChart");
     return false;
   }
-  if (on) {
+  if (on && (!nativeOnlyWidgetMode() || overlayEnabled)) {
     const win = ensureNativeBindingChartWindow();
     widgetWindowPreview.show("bindingChart");
     try { win?.webContents?.send?.("widget-window:binding-reload"); } catch {}
@@ -253,7 +312,7 @@ function syncNativeScFeedWindow(on) {
     widgetWindowPreview?.hide("scFeed");
     return false;
   }
-  if (!on) {
+  if (!on || (nativeOnlyWidgetMode() && !overlayEnabled)) {
     widgetWindowPreview.hide("scFeed");
     return true;
   }
@@ -279,11 +338,13 @@ function createWidgetWindowPreview() {
     platform: process.platform,
     env: process.env,
     logger: console,
-    layoutPath: path.join(CONFIG_DIR, "widget-window-preview.json"),
+    layoutPath: path.join(CONFIG_DIR, nativeOnlyWidgetMode() ? "widget-window-native-only.json" : "widget-window-preview.json"),
   });
   if (!widgetWindowPreview.enabled()) return false;
   registerWidgetWindowPreviewIpc();
-  console.log("[widget-window] native-window Preview 10 enabled; Log, Infographic Viewer, and SC Feed migrated; all other widgets remain on the Canvas");
+  console.log(nativeOnlyWidgetMode()
+    ? "[widget-window] native-only test mode enabled; desktop Canvas disabled"
+    : "[widget-window] native-window Preview 10 enabled; Log, Infographic Viewer, and SC Feed migrated; all other widgets remain on the Canvas");
   return true;
 }
 
@@ -400,7 +461,15 @@ export function portWidgetWindowPreviewMain(input) {
   main = mustReplace(
     main,
     '  const onDown = (source = "uiohook") => {',
-    '  const onDown = (source = "uiohook") => {\n    if (nativeWidgetArrangeActive()) return;',
+    `  const onDown = (source = "uiohook") => {
+    if (nativeOnlyWidgetMode()) {
+      if (!overlayEnabled || nativeOnlyPointerTimer !== null || (source === "uiohook" && evdevInteractController?.authoritative)) return;
+      nativeOnlyPointerTimer = setInterval(updateNativeOnlyPointer, 32);
+      nativeOnlyPointerTimer.unref?.();
+      updateNativeOnlyPointer();
+      return;
+    }
+    if (nativeWidgetArrangeActive()) return;`,
     "F does not arm or recreate the Canvas during native arrange",
   );
   main = mustReplace(
@@ -415,6 +484,47 @@ export function portWidgetWindowPreviewMain(input) {
     '      if (widgetWindowPreview?.enabled()) overlay.showInactive();\n      else overlay.show();\n      refreshTray();',
     "launching a second preview instance does not focus its Canvas",
   );
+  main = mustReplace(
+    main,
+    "function createOverlay() {",
+    "function createOverlay() {\n  if (nativeOnlyWidgetMode()) {\n    refreshNativeOnlyVisibility();\n    return;\n  }",
+    "native-only mode never instantiates the Canvas",
+  );
+  main = mustReplace(
+    main,
+    "  writeOverlayEnabled(on);",
+    "  writeOverlayEnabled(on);\n  if (nativeOnlyWidgetMode()) {\n    if (!on) { stopNativeOnlyPointer(); setMoveMode(false); }\n    refreshNativeOnlyVisibility();\n    configWin?.webContents.send(\"overlay:enabled-changed\", on);\n    refreshTray();\n    return;\n  }",
+    "native-only master visibility",
+  );
+  main = mustReplace(
+    main,
+    '  const onUp = (source = "uiohook") => {',
+    `  const onUp = (source = "uiohook") => {
+    if (nativeOnlyWidgetMode()) {
+      if (source !== "uiohook" || !evdevInteractController?.authoritative) stopNativeOnlyPointer();
+      return;
+    }`,
+    "native-only F release revokes mouse input",
+  );
+  main = mustReplace(
+    main,
+    '      onStatus: ({ authoritative, displayPath }) => {',
+    '      onStatus: ({ authoritative, displayPath }) => {\n        if (nativeOnlyWidgetMode()) stopNativeOnlyPointer();',
+    "changing keyboard sources revokes held input",
+  );
+  for (const [handler, id] of [
+    ["sendMiningVisible", "mining"], ["sendEmbeddedMiningVisible", "mining"], ["sendNotepadVisible", "notepad"],
+    ["sendTwitchChatVisible", "twitchChat"], ["sendPartyVisible", "party"], ["sendBattagliaVisible", "battaglia"],
+    ["sendHaulingVisible", "hauling"], ["sendVerseFinderVisible", "verseFinder"], ["sendChatVisible", "chat"],
+    ["sendWebViewVisible", "webView"],
+  ]) {
+    main = mustReplace(
+      main,
+      new RegExp("function " + handler + "\\(state\\) ?\\{").exec(main)?.[0] || `missing ${handler} visibility handler`,
+      `function ${handler}(state) {\n  if (syncStandaloneNativeWidget("${id}", state?.on === true)) return;\n`,
+      `route ${id} to its native-only window`,
+    );
+  }
   main = mustReplace(
     main,
     "function applyMouse() {\n  if (!overlay) return;",
@@ -481,7 +591,7 @@ export function portWidgetWindowPreviewMain(input) {
   main = mustReplace(
     main,
     "    hotkeys.unregisterAll();\n    if (process.platform === \"win32\") foreground.stop();",
-    "    hotkeys.unregisterAll();\n    stopWidgetWindowPreviewPointerOperation();\n    widgetWindowPreview?.closeAll();\n    if (process.platform === \"win32\") foreground.stop();",
+    "    hotkeys.unregisterAll();\n    if (nativeOnlyWidgetMode()) stopNativeOnlyPointer();\n    stopWidgetWindowPreviewPointerOperation();\n    widgetWindowPreview?.closeAll();\n    if (process.platform === \"win32\") foreground.stop();",
     "preview shutdown",
   );
   return main;

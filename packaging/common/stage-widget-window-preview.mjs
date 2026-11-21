@@ -5,6 +5,7 @@ import { portWidgetWindowPreviewMain } from "./port-widget-window-preview-main.m
 import { portNativeLogWindow } from "./port-widget-window-log.mjs";
 import { portNativeBindingChartWindow } from "./port-widget-window-bindingchart.mjs";
 import { portNativeScFeedWindow } from "./port-widget-window-scfeed.mjs";
+import { standaloneWidgetPage } from "./widget-window-standalone.mjs";
 import { portRapidOcrWorkerShutdown } from "./port-rapidocr-worker-shutdown.mjs";
 
 const [baseArg, outArg] = process.argv.slice(2);
@@ -39,6 +40,8 @@ fs.writeFileSync(
   path.join(out, "app/server/overlay/scfeed.html"),
   portNativeScFeedWindow(read("app/server/overlay/scfeed.html")),
 );
+const standalonePath = "app/server/overlay/widget-window-standalone.html";
+fs.writeFileSync(path.join(out, standalonePath), standaloneWidgetPage());
 const canvasPath = "app/server/overlay/canvas.js";
 const canvas = read(canvasPath);
 const launchPatchNotes = "    showWhatsNew(false); // auto-show on launch";
@@ -83,6 +86,7 @@ provenance.widgetWindowPreviewChangedFiles = [
   "app/server/overlay/bindingwidget.html",
   "app/server/overlay/scfeed.html",
   canvasPath,
+  standalonePath,
   "bin/sc-blueprint-tracker-window-preview",
   "app/package.json",
   "app/package-lock.json",

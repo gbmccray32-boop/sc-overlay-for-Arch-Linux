@@ -7,6 +7,23 @@ uses a separate Preview 10 profile. Independently opened Log, Infographic Viewer
 use native windows. Existing tab groups retain their Canvas frame during this stage of the migration. The portable archive keeps the same Linux runtime for
 CachyOS/KDE, Nobara/Fedora KDE, and Debian KDE.
 
+## Release 6 native-only test
+
+The Arch launcher starts the native-only test. Portable users can pass `--native-only`
+to `./bin/sc-blueprint-tracker-window-preview`. This mode never creates the desktop Canvas.
+It opens Mission & BP Tracker and exposes the enabled standalone widgets and the previous
+native windows through their own movable windows. The gear menu changes appearance per
+widget. F gates input in normal and arrange modes. When the pointer crosses a widget
+edge or F is released, clicks pass through to the window below. Press Shift+F6 to show
+the arrange handles, then hold F while dragging or resizing. Native-only layout has its
+own file, `widget-window-native-only.json`.
+
+This test uses the existing standalone rendering for the newly hosted widgets. The
+Canvas-specific integrations for OCR indicators and setup, keyboard editing, browser
+views, and optional tab groups have not been ported to it. Unlock Alerts has no independent
+surface in this test. The existing update and known-good Canvas launchers remain available
+in the portable archive for comparison.
+
 ## Install on Omarchy
 
 Verify the downloaded files with `sha256sum -c SHA256SUMS` from their directory.

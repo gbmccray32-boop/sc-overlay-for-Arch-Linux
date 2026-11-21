@@ -185,4 +185,26 @@ manager.closeAll();
 assert.equal(win.destroyed, true);
 assert.equal(manager.get("scFeed"), null);
 
+const nativeOnly = new WidgetWindowManager({ ...common, env: { SC_TRACKER_WIDGET_WINDOWS: "native-only" } });
+const tracker = nativeOnly.create({ id: "blueprint", page: "widget-window-standalone.html", bounds: { x: 50, y: 100, width: 420, height: 640 } });
+const viewer = nativeOnly.create({ id: "bindingChart", page: "bindingwidget.html", bounds: { x: 500, y: 100, width: 420, height: 640 } });
+nativeOnly.show("blueprint");
+nativeOnly.show("bindingChart");
+for (const arrange of [false, true]) {
+  nativeOnly.setArrangeMode(arrange);
+  assert.equal(nativeOnly.updateHeldPointer({ x: 100, y: 150 }, false), null);
+  assert.equal(nativeOnly.state("blueprint").interactive, false, "arrange alone cannot grant input");
+  assert.equal(nativeOnly.updateHeldPointer({ x: 100, y: 150 }, true), "blueprint");
+  assert.equal(nativeOnly.state("blueprint").interactive, true);
+  assert.equal(nativeOnly.updateHeldPointer({ x: 480, y: 150 }, true), null, "F held outside both windows passes through");
+  assert.equal(nativeOnly.state("blueprint").interactive, false);
+  assert.equal(nativeOnly.updateHeldPointer({ x: 550, y: 150 }, true), "bindingChart");
+  assert.equal(nativeOnly.state("bindingChart").interactive, true);
+  assert.equal(nativeOnly.updateHeldPointer(null, false), null);
+  assert.equal(nativeOnly.state("bindingChart").interactive, false, "F-up restores click-through immediately");
+}
+assert.equal(tracker.calls.some((call) => call[0] === "focus"), false);
+assert.equal(viewer.calls.some((call) => call[0] === "focus"), false);
+nativeOnly.closeAll();
+
 console.log("widget-window foundation test: passed");

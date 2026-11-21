@@ -97,6 +97,7 @@ assert.ok(groupPolicy, "find the packaged native widget ownership policy");
 const visibility = { logView: true, bindingChart: true, scFeed: true, mining: true };
 const groupContext = {
   enabled: true,
+  nativeOnlyWidgetMode: () => groupContext.nativeOnly === true,
   groups: [],
   widgetWindowPreview: { enabled: () => groupContext.enabled },
   readWidgets: () => ({ __groups: { list: groupContext.groups } }),
@@ -159,7 +160,9 @@ for (const [hash, expectedCalls] of [["#nativeWidgetPreview=1", []], ["", [false
 }
 assert.match(canvasScript, /window\.__showWhatsNew\?\.\(true\)/, "manual patch notes remain available");
 
-assert.match(main, /const onDown = \(source = "uiohook"\) => \{\s*if \(nativeWidgetArrangeActive\(\)\) return;/);
+assert.match(main, /const onDown = \(source = "uiohook"\) => \{\s*if \(nativeOnlyWidgetMode\(\)\)/);
+assert.match(main, /function createOverlay\(\) \{\s*if \(nativeOnlyWidgetMode\(\)\) \{\s*refreshNativeOnlyVisibility\(\);\s*return;/);
+assert.match(read(preview, "app/server/overlay/widget-window-standalone.html"), /"blueprint":\{"title":"Mission & BP Tracker","page":"missions.html"/);
 assert.match(main, /function updateFHoverHit\(\) \{\s*if \(nativeWidgetArrangeActive\(\)\) return;/);
 assert.match(main, /if \(widgetWindowPreview\?\.enabled\(\)\) overlay.showInactive\(\);\s*else overlay.show\(\);/);
 
@@ -168,7 +171,7 @@ const allowed = new Set([
   "app/electron/main.cjs", "app/electron/rapidocr-worker.cjs", "app/electron/widget-window-manager.cjs", "app/electron/widget-window-log-preload.cjs",
   "app/electron/widget-window-bindingchart-preload.cjs", "app/server/overlay/logview.html", "app/server/overlay/bindingwidget.html",
   "app/electron/widget-window-scfeed-preload.cjs", "app/server/overlay/scfeed.html", "app/server/overlay/canvas.js",
-  "bin/sc-blueprint-tracker-window-preview", "SHA256SUMS",
+  "app/server/overlay/widget-window-standalone.html", "bin/sc-blueprint-tracker-window-preview", "SHA256SUMS",
 ]);
 const baseFiles = new Set(walk(base));
 const previewFiles = new Set(walk(preview));
