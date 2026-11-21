@@ -49,6 +49,22 @@ latency, and non-Gamescope fallback. CachyOS/KDE, Nobara/Fedora KDE, and Debian 
 tests have not been repeated for Preview 10. Next: install the test package and run the
 Omarchy field script with the existing game launch settings.
 
+### Preview 10 arrange follow-up
+
+Omarchy field feedback showed that Shift+F6 lit the native handles, but the Canvas
+could intercept clicks meant for native widgets or other apps. The field log shows
+some Infographic Viewer drags made it through. The packaged main process also showed
+that the normal Canvas input policy treated arrange mode as an unconditional Canvas
+input claim. Arch package release 2 forces Canvas click-through and disables Canvas
+focus while native widgets are in arrange mode. Legacy Canvas handling outside native
+arrange is preserved.
+
+The packaged input regression, Linux bridge, startup, Gamescope pointer and hotkey
+checks passed. Capture, direct Gamescope PipeWire, the RapidOCR worker and the sidecar
+matched release 1 byte for byte. Both release 2 artifacts and the extracted Arch
+manifest verified. The next field check is dragging a native widget and clicking
+another app through the Canvas during Shift+F6 arrange mode.
+
 ## Candidate 19 multi-window migration foundation — September 28, 2026
 
 Work branch: `agent/candidate19-multi-window-foundation`, based exactly on Candidate 19 commit

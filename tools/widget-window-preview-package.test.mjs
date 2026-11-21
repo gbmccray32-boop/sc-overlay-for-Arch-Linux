@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 import { createHash } from "node:crypto";
 
 const [baseArg, previewArg] = process.argv.slice(2);
@@ -90,6 +91,34 @@ assert.match(bindingChart, /window\.archverseNativeWidget/);
 assert.match(bindingChart, /archverse-native-widget-window/);
 assert.match(bindingChart, /archverse-native-resize-handle/);
 assert.match(bindingChart, /Infographic Viewer settings/);
+
+const applyMouse = main.match(/^function applyMouse\(\) \{[\s\S]*?^\}/m)?.[0];
+assert.ok(applyMouse, "find the packaged Canvas input policy");
+const canvas = {};
+const calls = [];
+const context = {
+  overlay: canvas,
+  nativeWidgetArrangeActive: () => context.arranging,
+  setWindowPassthrough: (window, passthrough) => calls.push([window, passthrough]),
+  arranging: true,
+  LINUX_HARD_CLICK_THROUGH: true,
+  moveMode: true,
+  interactiveTarget: "overlay",
+  dragging: true,
+  modalOpen: true,
+  notepadEditing: true,
+  unifiedInteractionActive: true,
+  overlayInteractionLatched: true,
+  fHoverHeld: true,
+  fHoverOverWidget: true,
+};
+const runApplyMouse = vm.runInNewContext(`(${applyMouse})`, context);
+runApplyMouse();
+assert.deepEqual(calls.pop(), [canvas, true], "native arrange overrides every Canvas input claim");
+context.arranging = false;
+runApplyMouse();
+assert.deepEqual(calls.pop(), [canvas, false], "ordinary Canvas interaction still works outside native arrange");
+assert.match(main, /"overlay:drag-lock", \(_e, on\) => \{\s*if \(nativeWidgetArrangeActive\(\)\) return;/);
 
 const allowed = new Set([
   "ALPHA23-PROVENANCE.json", "FIELD-TEST.md", "README.md", "app/package-lock.json", "app/package.json",

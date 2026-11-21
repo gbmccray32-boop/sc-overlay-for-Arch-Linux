@@ -27,7 +27,8 @@ before launching. The ordinary `./bin/sc-blueprint-tracker` launcher opens the C
    invisible and its screen area should pass clicks through to Star Citizen.
 2. Press Shift+F6. The SC Feed sample card should appear. Move it by its header, resize it from
    the lower-right corner, and change Text size and fades from its gear. Check that each window
-   has independent settings. Exit arrange mode and verify the sample disappears. Restart and
+   has independent settings. In arrange mode, click a normal app through an empty part of the
+   Canvas and confirm that app receives the click. Exit arrange mode and verify the sample disappears. Restart and
    confirm the size, position, and appearance persist.
 3. When a real SC Feed card arrives, hold F and try its gear, alert settings, and dismiss.
    Verify the game keeps focus, there is one cursor, and releasing F restores hard click-through.

@@ -8,6 +8,9 @@ const previewRuntime = `// ARCHVERSE_WIDGET_WINDOW_PREVIEW_RUNTIME
 let widgetWindowPreviewIpcReady = false;
 let widgetWindowPreviewPointerTimer = null;
 let widgetWindowPreviewArrangeToggleAt = 0;
+function nativeWidgetArrangeActive() {
+  return widgetWindowPreview?.arrangeMode === true;
+}
 function nativeLogPreviewRequested() {
   return process.platform === "linux" && process.env.SC_TRACKER_WIDGET_WINDOWS === "preview";
 }
@@ -343,11 +346,36 @@ export function portWidgetWindowPreviewMain(input) {
   );
   main = mustReplace(
     main,
+    "function applyMouse() {\n  if (!overlay) return;",
+    `function applyMouse() {
+  if (!overlay) return;
+  if (nativeWidgetArrangeActive()) {
+    setWindowPassthrough(overlay, true);
+    return;
+  }`,
+    "native arrange keeps the Canvas click-through",
+  );
+  main = mustReplace(
+    main,
+    "    focusable: true,\n    // autoplayPolicy:",
+    "    focusable: !nativeWidgetArrangeActive(),\n    // autoplayPolicy:",
+    "Canvas created during native arrange is focusless",
+  );
+  main = mustReplace(
+    main,
+    '  ipcMain.on("overlay:drag-lock", (_e, on) => {',
+    '  ipcMain.on("overlay:drag-lock", (_e, on) => {\n    if (nativeWidgetArrangeActive()) return;',
+    "native arrange ignores Canvas drag claims",
+  );
+  main = mustReplace(
+    main,
     "  moveMode = on;\n  if (LINUX_HARD_CLICK_THROUGH) {",
     `  moveMode = on;
   if (!moveMode) stopWidgetWindowPreviewPointerOperation();
   widgetWindowPreview?.setArrangeMode(moveMode);
   if (widgetWindowPreview?.enabled()) {
+    if (moveMode) setLinuxDragLock(false, "native-arrange");
+    if (overlay && !overlay.isDestroyed()) overlay.setFocusable(!moveMode);
     locked = true;
     applyMouse();
     reapplyOverlayInputShape();
@@ -371,6 +399,8 @@ export function portWidgetWindowPreviewMain(input) {
       return;
     }
     widgetWindowPreviewArrangeToggleAt = now;
+    setMoveMode(!nativeWidgetArrangeActive());
+    return;
   }
   setMoveMode(!moveMode);
 }`,
