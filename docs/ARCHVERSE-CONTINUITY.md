@@ -65,6 +65,21 @@ matched release 1 byte for byte. Both release 2 artifacts and the extracted Arch
 manifest verified. The next field check is dragging a native widget and clicking
 another app through the Canvas during Shift+F6 arrange mode.
 
+### Preview 10 optional tab groups
+
+Gabe approved independent movable widgets with optional tabs. Release 3 preserves saved
+tab groups in the Canvas and routes ungrouped Log, Infographic Viewer and SC Feed to native
+windows. The Canvas startup snapshot suppresses independent native copies without changing
+the visibility state used by the tray. Changing a saved Canvas group refreshes ownership.
+Creating and moving groups as native windows remains part of the next migration work.
+
+The packaged group-policy and arrange regressions passed. Two isolated Hyprland launches
+verified that grouped Log and Infographic Viewer did not create native copies, while the
+same widgets created native windows with an ungrouped layout. SC Feed created its own
+window in both cases. The release 2 capture, OCR worker and sidecar payloads were unchanged.
+Mission & BP Tracker still shares the Canvas renderer's typing, preferences and OCR
+controls. Next, split its panel from the Canvas shell without losing those controls.
+
 ## Candidate 19 multi-window migration foundation — September 28, 2026
 
 Work branch: `agent/candidate19-multi-window-foundation`, based exactly on Candidate 19 commit

@@ -92,6 +92,29 @@ assert.match(bindingChart, /archverse-native-widget-window/);
 assert.match(bindingChart, /archverse-native-resize-handle/);
 assert.match(bindingChart, /Infographic Viewer settings/);
 
+const groupPolicy = main.match(/^const nativePreviewWidgetIds = [\s\S]*?^function nativeWidgetArrangeActive/m)?.[0];
+assert.ok(groupPolicy, "find the packaged native widget ownership policy");
+const visibility = { logView: true, bindingChart: true, scFeed: true, mining: true };
+const groupContext = {
+  enabled: true,
+  groups: [],
+  widgetWindowPreview: { enabled: () => groupContext.enabled },
+  readWidgets: () => ({ __groups: { list: groupContext.groups } }),
+  widgetStatesSnapshot: () => ({ ...visibility }),
+};
+const snapshot = vm.runInNewContext(
+  groupPolicy.replace(/function nativeWidgetArrangeActive$/, "") + "\ncanvasWidgetStatesSnapshot",
+  groupContext,
+);
+const canvasSnapshot = () => ({ ...snapshot() });
+assert.deepEqual(canvasSnapshot(), { logView: false, bindingChart: false, scFeed: false, mining: true });
+groupContext.groups = [null, { members: ["logView", "bindingChart"] }, { members: ["scFeed"] }];
+assert.deepEqual(canvasSnapshot(), { logView: true, bindingChart: true, scFeed: false, mining: true });
+groupContext.groups = [];
+assert.equal(canvasSnapshot().logView, false, "detached widgets use their independent native window");
+groupContext.enabled = false;
+assert.deepEqual(canvasSnapshot(), visibility, "ordinary launch restores all Canvas instances");
+
 const applyMouse = main.match(/^function applyMouse\(\) \{[\s\S]*?^\}/m)?.[0];
 assert.ok(applyMouse, "find the packaged Canvas input policy");
 const canvas = {};

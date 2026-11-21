@@ -3,7 +3,8 @@
 Preview 10 adds SC Feed as the third independent window beside Log and Infographic Viewer.
 The primary field target is Omarchy with Hyprland and XWayland on x86-64. The desktop and window
 handling use the existing XWayland backend. The Arch package has a separate launcher entry and
-uses a fresh profile by default. The portable archive keeps the same Linux runtime for
+uses a separate Preview 10 profile. Independently opened Log, Infographic Viewer, and SC Feed
+use native windows. Existing tab groups retain their Canvas frame during this stage of the migration. The portable archive keeps the same Linux runtime for
 CachyOS/KDE, Nobara/Fedora KDE, and Debian KDE.
 
 ## Install on Omarchy

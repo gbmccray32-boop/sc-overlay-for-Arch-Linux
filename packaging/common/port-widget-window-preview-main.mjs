@@ -8,11 +8,25 @@ const previewRuntime = `// ARCHVERSE_WIDGET_WINDOW_PREVIEW_RUNTIME
 let widgetWindowPreviewIpcReady = false;
 let widgetWindowPreviewPointerTimer = null;
 let widgetWindowPreviewArrangeToggleAt = 0;
+const nativePreviewWidgetIds = ["logView", "bindingChart", "scFeed"];
+
+function nativePreviewOwnsWidget(id) {
+  if (!widgetWindowPreview?.enabled()) return false;
+  const groups = readWidgets()?.__groups?.list;
+  // Existing tab groups continue to share their Canvas frame during the migration.
+  return !Array.isArray(groups) || !groups.some((group) =>
+    Array.isArray(group?.members) && group.members.includes(id) &&
+    group.members.some((member) => typeof member === "string" && member !== id));
+}
+function canvasWidgetStatesSnapshot() {
+  const state = widgetStatesSnapshot();
+  for (const id of nativePreviewWidgetIds) {
+    if (nativePreviewOwnsWidget(id)) state[id] = false;
+  }
+  return state;
+}
 function nativeWidgetArrangeActive() {
   return widgetWindowPreview?.arrangeMode === true;
-}
-function nativeLogPreviewRequested() {
-  return process.platform === "linux" && process.env.SC_TRACKER_WIDGET_WINDOWS === "preview";
 }
 function stopWidgetWindowPreviewPointerOperation() {
   if (widgetWindowPreviewPointerTimer) clearInterval(widgetWindowPreviewPointerTimer);
@@ -93,7 +107,7 @@ function registerWidgetWindowPreviewIpc() {
   if (widgetWindowPreviewIpcReady) return;
   widgetWindowPreviewIpcReady = true;
   const nativeWidgetIdForSender = (event) => {
-    for (const id of ["logView", "bindingChart", "scFeed"]) {
+    for (const id of nativePreviewWidgetIds) {
       if (event?.sender === widgetWindowPreview?.get(id)?.webContents) return id;
     }
     return null;
@@ -184,14 +198,17 @@ function ensureNativeLogWindow() {
     bounds: { x: zone.x + 40, y: zone.y + 60, width: 520, height: 420 },
   });
   win?.webContents?.once("did-finish-load", () => {
-    if (logViewVisible) widgetWindowPreview.show("logView");
+    if (logViewVisible && nativePreviewOwnsWidget("logView")) widgetWindowPreview.show("logView");
     widgetWindowPreview.sendState("logView");
     console.log("[widget-window] native Log loaded; Canvas copy disabled; native menus restored; filter typing remains deferred");
   });
   return win;
 }
 function syncNativeLogWindow(on) {
-  if (!nativeLogPreviewRequested() || !widgetWindowPreview?.enabled()) return false;
+  if (!nativePreviewOwnsWidget("logView")) {
+    widgetWindowPreview?.hide("logView");
+    return false;
+  }
   if (on) {
     ensureNativeLogWindow();
     widgetWindowPreview.show("logView");
@@ -211,14 +228,17 @@ function ensureNativeBindingChartWindow() {
     bounds: { x: zone.x + 600, y: zone.y + 60, width: 620, height: 340 },
   });
   win?.webContents?.once("did-finish-load", () => {
-    if (bindingChartVisible) widgetWindowPreview.show("bindingChart");
+    if (bindingChartVisible && nativePreviewOwnsWidget("bindingChart")) widgetWindowPreview.show("bindingChart");
     widgetWindowPreview.sendState("bindingChart");
     console.log("[widget-window] native Infographic Viewer loaded; Canvas copy disabled; reference controls and native menus active");
   });
   return win;
 }
 function syncNativeBindingChartWindow(on) {
-  if (!nativeLogPreviewRequested() || !widgetWindowPreview?.enabled()) return false;
+  if (!nativePreviewOwnsWidget("bindingChart")) {
+    widgetWindowPreview?.hide("bindingChart");
+    return false;
+  }
   if (on) {
     const win = ensureNativeBindingChartWindow();
     widgetWindowPreview.show("bindingChart");
@@ -229,7 +249,10 @@ function syncNativeBindingChartWindow(on) {
   return true;
 }
 function syncNativeScFeedWindow(on) {
-  if (!widgetWindowPreview?.enabled()) return false;
+  if (!nativePreviewOwnsWidget("scFeed")) {
+    widgetWindowPreview?.hide("scFeed");
+    return false;
+  }
   if (!on) {
     widgetWindowPreview.hide("scFeed");
     return true;
@@ -323,13 +346,13 @@ export function portWidgetWindowPreviewMain(input) {
   main = mustReplace(
     main,
     'function sendLogViewVisible(state) { try { overlay?.webContents.send("overlay:logView-visible", state); } catch {} }',
-    'function sendLogViewVisible(state) {\n  const on = state?.on === true;\n  if (nativeLogPreviewRequested()) {\n    try { overlay?.webContents.send("overlay:logView-visible", { on: false, nativeWindow: true }); } catch {}\n    syncNativeLogWindow(on);\n    return;\n  }\n  try { overlay?.webContents.send("overlay:logView-visible", state); } catch {}\n}',
+    'function sendLogViewVisible(state) {\n  const on = state?.on === true;\n  if (syncNativeLogWindow(on)) {\n    try { overlay?.webContents.send("overlay:logView-visible", { on: false, nativeWindow: true }); } catch {}\n    return;\n  }\n  try { overlay?.webContents.send("overlay:logView-visible", state); } catch {}\n}',
     "native Log visibility routing",
   );
   main = mustReplace(
     main,
     'function sendBindingChartVisible(state){ try { overlay?.webContents.send("overlay:bindingchart-visible", state); } catch {} }',
-    'function sendBindingChartVisible(state){\n  const on = state?.on === true;\n  if (nativeLogPreviewRequested()) {\n    try { overlay?.webContents.send("overlay:bindingchart-visible", { on: false, nativeWindow: true }); } catch {}\n    syncNativeBindingChartWindow(on);\n    return;\n  }\n  try { overlay?.webContents.send("overlay:bindingchart-visible", state); } catch {}\n}',
+    'function sendBindingChartVisible(state){\n  const on = state?.on === true;\n  if (syncNativeBindingChartWindow(on)) {\n    try { overlay?.webContents.send("overlay:bindingchart-visible", { on: false, nativeWindow: true }); } catch {}\n    return;\n  }\n  try { overlay?.webContents.send("overlay:bindingchart-visible", state); } catch {}\n}',
     "native Infographic Viewer visibility routing",
   );
   main = mustReplace(
@@ -343,6 +366,24 @@ export function portWidgetWindowPreviewMain(input) {
   try { overlay?.webContents.send("overlay:scfeed-visible", state); } catch {}
 }`,
     "native SC Feed visibility routing",
+  );
+  main = mustReplace(
+    main,
+    'ipcMain.handle("app:widget-states", () => widgetStatesSnapshot());',
+    'ipcMain.handle("app:widget-states", () => canvasWidgetStatesSnapshot());',
+    "Canvas startup excludes independent native widgets",
+  );
+  main = mustReplace(
+    main,
+    'ipcMain.on("overlay:save-widget", (_e, id, layout) => saveWidget(id, layout));',
+    `ipcMain.on("overlay:save-widget", (event, id, layout) => {
+    saveWidget(id, layout);
+    if (id !== "__groups" || event.sender !== overlay?.webContents || !widgetWindowPreview?.enabled()) return;
+    sendLogViewVisible({ on: logViewVisible, initial: true });
+    sendBindingChartVisible({ on: bindingChartVisible, initial: true });
+    sendScFeedVisible({ on: scFeedVisible, initial: true });
+  });`,
+    "refresh widget ownership after Canvas tab groups change",
   );
   main = mustReplace(
     main,
