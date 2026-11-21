@@ -91,6 +91,19 @@ The package tests verify the preview and ordinary launch cases. The Linux bridge
 Gamescope pointer and hotkey checks passed. Capture, RapidOCR and the sidecar matched
 release 3 byte for byte. The exact cursor-loss sequence still requires an Omarchy retest.
 
+### Preview 10 arrange input follow-up
+
+The release 4 field log confirmed Infographic Viewer movement. It also showed F-down
+reaching the Canvas interaction pipeline while the native handles were already active.
+Release 5 reserves Shift+F6 arrange mode for direct pointer input to the native widgets.
+F-down and existing held-F pointer probes cannot start a Canvas interaction during
+that mode. A second preview launcher invocation displays the existing Canvas without
+requesting focus. Outside arrange, the existing held-F routing still applies.
+
+Packaged regression and Linux bridge checks passed. The user requested all widgets
+become independently movable, with optional tab groups. This input fix does not
+complete that migration. Mission & BP Tracker remains the next migration target.
+
 ## Candidate 19 multi-window migration foundation — September 28, 2026
 
 Work branch: `agent/candidate19-multi-window-foundation`, based exactly on Candidate 19 commit

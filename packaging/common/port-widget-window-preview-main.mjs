@@ -399,6 +399,24 @@ export function portWidgetWindowPreviewMain(input) {
   );
   main = mustReplace(
     main,
+    '  const onDown = (source = "uiohook") => {',
+    '  const onDown = (source = "uiohook") => {\n    if (nativeWidgetArrangeActive()) return;',
+    "F does not arm or recreate the Canvas during native arrange",
+  );
+  main = mustReplace(
+    main,
+    "function updateFHoverHit() {",
+    "function updateFHoverHit() {\n  if (nativeWidgetArrangeActive()) return;",
+    "an existing held F cannot warp or hand off the pointer during arrange",
+  );
+  main = mustReplace(
+    main,
+    '      overlay.show();\n      refreshTray();',
+    '      if (widgetWindowPreview?.enabled()) overlay.showInactive();\n      else overlay.show();\n      refreshTray();',
+    "launching a second preview instance does not focus its Canvas",
+  );
+  main = mustReplace(
+    main,
     "function applyMouse() {\n  if (!overlay) return;",
     `function applyMouse() {
   if (!overlay) return;

@@ -159,6 +159,10 @@ for (const [hash, expectedCalls] of [["#nativeWidgetPreview=1", []], ["", [false
 }
 assert.match(canvasScript, /window\.__showWhatsNew\?\.\(true\)/, "manual patch notes remain available");
 
+assert.match(main, /const onDown = \(source = "uiohook"\) => \{\s*if \(nativeWidgetArrangeActive\(\)\) return;/);
+assert.match(main, /function updateFHoverHit\(\) \{\s*if \(nativeWidgetArrangeActive\(\)\) return;/);
+assert.match(main, /if \(widgetWindowPreview\?\.enabled\(\)\) overlay.showInactive\(\);\s*else overlay.show\(\);/);
+
 const allowed = new Set([
   "ALPHA23-PROVENANCE.json", "FIELD-TEST.md", "README.md", "app/package-lock.json", "app/package.json",
   "app/electron/main.cjs", "app/electron/rapidocr-worker.cjs", "app/electron/widget-window-manager.cjs", "app/electron/widget-window-log-preload.cjs",
