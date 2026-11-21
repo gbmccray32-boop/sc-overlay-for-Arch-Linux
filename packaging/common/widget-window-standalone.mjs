@@ -27,7 +27,7 @@ export function standaloneWidgetPage() {
   .head { display: flex; align-items: center; gap: 8px; padding: 5px 8px; flex: none; }
   .head strong { flex: 1; font-size: calc(12px * var(--native-widget-text-scale, 1)); }
   .hbtn { color: inherit; background: transparent; border: 1px solid var(--border); cursor: pointer; }
-  iframe { width: 100%; flex: 1; min-height: 0; border: 0; }
+  #panel > iframe { width: 100%; flex: 1; min-height: 0; border: 0; opacity: 1; }
   #resize { display: none; position: absolute; bottom: 0; right: 0; width: 28px; height: 28px;
     cursor: nwse-resize; color: var(--cyan-text); background: var(--panel-solid); touch-action: none; }
   html.native-arrange #resize { display: block; }
@@ -55,7 +55,7 @@ ${nativeWidgetChromeStyle}
     frame.title = title;
     frame.src = "/" + page;
 
-${nativeWidgetChromeScript({ title: "Widget" })}
+${nativeWidgetChromeScript({ title: "Widget", iframeId: "content" })}
 
     let arrange = false;
     let interactive = false;
@@ -63,6 +63,7 @@ ${nativeWidgetChromeScript({ title: "Widget" })}
       arrange = state?.arrangeMode === true;
       interactive = state?.interactive === true;
       document.documentElement.classList.toggle("native-arrange", arrange);
+      document.getElementById("title").textContent = arrange && !interactive ? title + " · Hold F to move" : title;
       if (!interactive) nativeMenu.classList.remove("open");
     });
 
@@ -71,7 +72,7 @@ ${nativeWidgetChromeScript({ title: "Widget" })}
       element.addEventListener("pointerdown", (event) => {
         if (!arrange || !interactive || event.button !== 0 || event.target.closest(".archverse-native-menu-button")) return;
         pointer = event.pointerId;
-        element.setPointerCapture(pointer);
+        try { element.setPointerCapture(pointer); } catch { /* pointer already released */ }
         send("start", event.screenX, event.screenY);
         event.preventDefault();
       });

@@ -21,7 +21,7 @@ export const nativeWidgetChromeStyle = `
 
 // Shared renderer chrome for every migrated widget. The preload remains the security boundary:
 // this component can request only validated appearance changes and named application actions.
-export function nativeWidgetChromeScript({ title, panelId = "panel" }) {
+export function nativeWidgetChromeScript({ title, panelId = "panel", iframeId = null }) {
   return `
     const nativeMenuButton = document.createElement("button");
     nativeMenuButton.type = "button";
@@ -44,7 +44,7 @@ export function nativeWidgetChromeScript({ title, panelId = "panel" }) {
     head?.appendChild(nativeMenuButton);
     document.body.appendChild(nativeMenu);
 
-    let nativeAppearance = { text: 1, dim: 1, dimText: 1, hoverFull: true };
+${iframeId ? `    const nativeAppearanceFrame = document.getElementById(${JSON.stringify(iframeId)});\n` : ""}    let nativeAppearance = { text: 1, dim: 1, dimText: 1, hoverFull: true };
     const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || 0));
     const nativeFadeLabel = (value) => value >= 1 ? "Off" : Math.round(value * 100) + "%";
     const applyNativeAppearance = (next) => {
@@ -56,7 +56,13 @@ export function nativeWidgetChromeScript({ title, panelId = "panel" }) {
       document.documentElement.style.setProperty("--native-widget-text-scale", String(text));
       document.documentElement.style.setProperty("--wsurf", String(hovered ? 1 : panel));
       document.documentElement.style.setProperty("--wtext", String(hovered ? 1 : words));
-      nativeMenu.querySelector('[data-native-value="text"]').textContent = Math.round(text * 100) + "%";
+${iframeId ? `      try {
+        const style = nativeAppearanceFrame?.contentDocument?.documentElement.style;
+        if (style) {
+          style.setProperty("--wsurf", String(hovered ? 1 : panel));
+          style.setProperty("--wtext", String(hovered ? 1 : words));
+        }
+      } catch { /* embedded page is unavailable or has left the local sidecar */ }\n` : ""}      nativeMenu.querySelector('[data-native-value="text"]').textContent = Math.round(text * 100) + "%";
       for (const key of ["dim", "dimText"]) {
         const value = key === "dim" ? panel : words;
         nativeMenu.querySelector('[data-native-range="' + key + '"]').value = String(Math.round(value * 100));
@@ -97,7 +103,7 @@ export function nativeWidgetChromeScript({ title, panelId = "panel" }) {
     }));
     document.getElementById(${JSON.stringify(panelId)})?.addEventListener("mouseenter", () => applyNativeAppearance());
     document.getElementById(${JSON.stringify(panelId)})?.addEventListener("mouseleave", () => applyNativeAppearance());
-    api.onMenuState?.(applyNativeAppearance);
+${iframeId ? `    nativeAppearanceFrame?.addEventListener("load", () => applyNativeAppearance());\n` : ""}    api.onMenuState?.(applyNativeAppearance);
     api.menuState().then(applyNativeAppearance);
   `;
 }

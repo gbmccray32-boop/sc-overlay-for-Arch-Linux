@@ -203,6 +203,15 @@ for (const arrange of [false, true]) {
   assert.equal(nativeOnly.updateHeldPointer(null, false), null);
   assert.equal(nativeOnly.state("bindingChart").interactive, false, "F-up restores click-through immediately");
 }
+nativeOnly.setArrangeMode(true);
+assert.equal(nativeOnly.updateHeldPointer({ x: 100, y: 150 }, true), "blueprint");
+assert.equal(nativeOnly.beginDrag("blueprint", { x: 100, y: 150 }), true);
+const jumped = { x: 1400, y: 160 };
+assert.equal(nativeOnly.moveActiveGesture(jumped), true);
+assert.equal(nativeOnly.updateHeldPointer(jumped, true), "blueprint", "fast drag follows the pointer before hit testing");
+assert.deepEqual(nativeOnly.bounds("blueprint"), { x: 1350, y: 110, width: 420, height: 640 });
+assert.equal(nativeOnly.endDrag("blueprint"), true);
+assert.equal(nativeOnly.updateHeldPointer({ x: 1200, y: 160 }, true), null, "leaving a moved widget still restores passthrough");
 assert.equal(tracker.calls.some((call) => call[0] === "focus"), false);
 assert.equal(viewer.calls.some((call) => call[0] === "focus"), false);
 nativeOnly.closeAll();

@@ -11,13 +11,18 @@ let widgetWindowPreviewIpcReady = false;
 let widgetWindowPreviewPointerTimer = null;
 let widgetWindowPreviewArrangeToggleAt = 0;
 let nativeOnlyPointerTimer = null;
+let nativeOnlyHookPoint = null;
 const standaloneNativeWidgets = ${JSON.stringify(standaloneWidgets)};
 function nativeOnlyWidgetMode() {
   return process.platform === "linux" && process.env.SC_TRACKER_WIDGET_WINDOWS === "native-only";
 }
+function nativeOnlyPointerPoint() {
+  if (nativeOnlyHookPoint) return nativeOnlyHookPoint;
+  try { return screen.getCursorScreenPoint(); } catch { return null; }
+}
 function updateNativeOnlyPointer() {
-  let point = null;
-  try { point = screen.getCursorScreenPoint(); } catch { /* no usable pointer sample */ }
+  const point = nativeOnlyPointerPoint();
+  widgetWindowPreview?.moveActiveGesture(point);
   const previous = widgetWindowPreview?.heldInteractionId();
   const hit = widgetWindowPreview?.updateHeldPointer(point, nativeOnlyPointerTimer !== null);
   if (previous && hit !== previous) {
@@ -29,6 +34,7 @@ function updateNativeOnlyPointer() {
 function stopNativeOnlyPointer() {
   if (nativeOnlyPointerTimer !== null) clearInterval(nativeOnlyPointerTimer);
   nativeOnlyPointerTimer = null;
+  nativeOnlyHookPoint = null;
   stopWidgetWindowPreviewPointerOperation();
   widgetWindowPreview?.endDrag();
   widgetWindowPreview?.endResize();
@@ -89,8 +95,9 @@ function stopWidgetWindowPreviewPointerOperation() {
   widgetWindowPreviewPointerTimer = null;
 }
 function startWidgetWindowPreviewDrag(id, point) {
-  if (!widgetWindowPreview.beginDrag(id, point)) return;
+  if (!widgetWindowPreview.beginDrag(id, nativeOnlyWidgetMode() ? nativeOnlyPointerPoint() : point)) return;
   stopWidgetWindowPreviewPointerOperation();
+  if (nativeOnlyWidgetMode()) return;
   widgetWindowPreviewPointerTimer = setInterval(() => {
     try {
       const cursor = screen.getCursorScreenPoint();
@@ -106,8 +113,9 @@ function endWidgetWindowPreviewDrag(id) {
   widgetWindowPreview.endDrag(id);
 }
 function startWidgetWindowPreviewResize(id, point) {
-  if (!widgetWindowPreview.beginResize(id, point)) return;
+  if (!widgetWindowPreview.beginResize(id, nativeOnlyWidgetMode() ? nativeOnlyPointerPoint() : point)) return;
   stopWidgetWindowPreviewPointerOperation();
+  if (nativeOnlyWidgetMode()) return;
   widgetWindowPreviewPointerTimer = setInterval(() => {
     try {
       const cursor = screen.getCursorScreenPoint();
@@ -233,7 +241,7 @@ function registerWidgetWindowPreviewIpc() {
     const point = { x: Number(value.x), y: Number(value.y) };
     if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
     if (value.phase === "start") startWidgetWindowPreviewDrag(id, point);
-    else if (value.phase === "move") widgetWindowPreview.dragTo(id, point);
+    else if (value.phase === "move" && !nativeOnlyWidgetMode()) widgetWindowPreview.dragTo(id, point);
     else if (value.phase === "end") endWidgetWindowPreviewDrag(id);
   });
   ipcMain.on("widget-window:resize", (event, value) => {
@@ -243,7 +251,7 @@ function registerWidgetWindowPreviewIpc() {
     const point = { x: Number(value.x), y: Number(value.y) };
     if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
     if (value.phase === "start") startWidgetWindowPreviewResize(id, point);
-    else if (value.phase === "move") widgetWindowPreview.resizeTo(id, point);
+    else if (value.phase === "move" && !nativeOnlyWidgetMode()) widgetWindowPreview.resizeTo(id, point);
     else if (value.phase === "end") endWidgetWindowPreviewResize(id);
   });
 }
@@ -464,6 +472,9 @@ export function portWidgetWindowPreviewMain(input) {
     `  const onDown = (source = "uiohook") => {
     if (nativeOnlyWidgetMode()) {
       if (!overlayEnabled || nativeOnlyPointerTimer !== null || (source === "uiohook" && evdevInteractController?.authoritative)) return;
+      nativeOnlyHookPoint = Date.now() - fHoverHookPointerSampleAt <= 250 ? fHoverHookPointer : null;
+      const point = nativeOnlyPointerPoint();
+      console.log(\`[widget-window] F down; host pointer=\${JSON.stringify(point)}; source=\${nativeOnlyHookPoint ? "mouse-hook" : "electron-screen"}\`);
       nativeOnlyPointerTimer = setInterval(updateNativeOnlyPointer, 32);
       nativeOnlyPointerTimer.unref?.();
       updateNativeOnlyPointer();
@@ -495,6 +506,20 @@ export function portWidgetWindowPreviewMain(input) {
     "  writeOverlayEnabled(on);",
     "  writeOverlayEnabled(on);\n  if (nativeOnlyWidgetMode()) {\n    if (!on) { stopNativeOnlyPointer(); setMoveMode(false); }\n    refreshNativeOnlyVisibility();\n    configWin?.webContents.send(\"overlay:enabled-changed\", on);\n    refreshTray();\n    return;\n  }",
     "native-only master visibility",
+  );
+  main = mustReplace(
+    main,
+    "      fHoverHookPointerSampleAt = Date.now();\n      if (fHoverPointerPhase",
+    `      fHoverHookPointerSampleAt = Date.now();
+      if (nativeOnlyWidgetMode()) {
+        if (nativeOnlyPointerTimer !== null) {
+          nativeOnlyHookPoint = fHoverHookPointer;
+          updateNativeOnlyPointer();
+        }
+        return;
+      }
+      if (fHoverPointerPhase`,
+    "native-only hover uses live host mouse events",
   );
   main = mustReplace(
     main,

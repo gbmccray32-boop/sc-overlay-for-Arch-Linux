@@ -121,6 +121,20 @@ field checks. The standalone widgets do not yet provide Canvas-specific typing, 
 indicators and setup, browser views, native tab groups, or a native Unlock Alert.
 The earlier launchers remain in the portable archive for comparison.
 
+### Preview 10 native widget input follow-up
+
+Release 6 field feedback showed visible widgets and successful arrange toggles, but
+no widget hover or drag events. Release 7 tracks live host mouse events while F is
+held, with Electron as the initial pointer fallback. Native arrange gestures use the
+same pointer sample as hit testing and apply the new bounds before testing the
+pointer against them. This prevents a fast drag from ending at its old rectangle.
+F release and pointer exit still close the click and scroll gate. Hosted widgets
+also apply their own fade settings to the standalone page where it uses the shared
+appearance tokens.
+
+Widget foundation, package, renderer audit and existing Linux bridge checks passed.
+Physical click, wheel, drag and focus behavior still require Omarchy field testing.
+
 ## Candidate 19 multi-window migration foundation — September 28, 2026
 
 Work branch: `agent/candidate19-multi-window-foundation`, based exactly on Candidate 19 commit

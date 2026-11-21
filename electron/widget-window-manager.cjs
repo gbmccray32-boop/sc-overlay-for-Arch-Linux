@@ -338,6 +338,13 @@ class WidgetWindowManager {
     }
   }
 
+  moveActiveGesture(point) {
+    if (!point || !this.heldWindowId) return false;
+    if (this.drag?.id === this.heldWindowId) return this.dragTo(this.heldWindowId, point);
+    if (this.resize?.id === this.heldWindowId) return this.resizeTo(this.heldWindowId, point);
+    return false;
+  }
+
   beginDrag(id, point) {
     const bounds = this.bounds(id);
     const x = Number(point?.x);
@@ -357,6 +364,7 @@ class WidgetWindowManager {
       x: this.drag.bounds.x + Math.round(x - this.drag.x),
       y: this.drag.bounds.y + Math.round(y - this.drag.y),
     };
+    if (requested.x === this.drag.requested.x && requested.y === this.drag.requested.y) return true;
     this.drag.moves += 1;
     this.drag.requested = requested;
     return this.setBounds(id, requested);
@@ -404,6 +412,7 @@ class WidgetWindowManager {
       width: Math.max(260, this.resize.bounds.width + Math.round(x - this.resize.x)),
       height: Math.max(160, this.resize.bounds.height + Math.round(y - this.resize.y)),
     };
+    if (requested.width === this.resize.requested.width && requested.height === this.resize.requested.height) return true;
     this.resize.moves += 1;
     this.resize.requested = requested;
     return this.setBounds(id, requested);
