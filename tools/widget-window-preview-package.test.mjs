@@ -23,7 +23,7 @@ const walk = (root, relative = "") => {
 };
 
 assert.equal(JSON.parse(read(base, "app/package.json")).version, "0.1.47-r31.alpha23.candidate19");
-assert.equal(JSON.parse(read(preview, "app/package.json")).version, "0.1.47-r31.alpha23.candidate19.windowpreview9");
+assert.equal(JSON.parse(read(preview, "app/package.json")).version, "0.1.47-r31.alpha23.candidate19.windowpreview10");
 const main = read(preview, "app/electron/main.cjs");
 assert.match(main, /ARCHVERSE_WIDGET_WINDOW_PREVIEW_RUNTIME/);
 assert.match(main, /screen\.getCursorScreenPoint\(\)/);
@@ -44,10 +44,18 @@ assert.match(main, /widget-window:menu-action/);
 assert.match(main, /widget-window:summon-cog/);
 assert.match(main, /overlay:logView-visible", \{ on: false, nativeWindow: true \}/);
 assert.match(main, /id: "logView", page: "logview\.html", title: "Log"/);
-assert.match(main, /native-window Preview 9 enabled; Log and Infographic Viewer migrated/);
+assert.match(main, /native-window Preview 10 enabled; Log, Infographic Viewer, and SC Feed migrated/);
 assert.match(main, /overlay:bindingchart-visible", \{ on: false, nativeWindow: true \}/);
 assert.match(main, /id: "bindingChart", page: "bindingwidget\.html", title: "Infographic Viewer"/);
 assert.match(main, /widget-window:binding-pick-png/);
+assert.match(main, /id: "scFeed", page: "scfeed\.html", title: "SC Feed", notifier: true/);
+assert.match(main, /overlay:scfeed-visible", \{ on: false, nativeWindow: true \}/);
+assert.match(main, /ownsSender\(event, "scFeed"\).*setContentActive/);
+const scFeed = read(preview, "app/server/overlay/scfeed.html");
+assert.match(scFeed, /archverse-native-widget-window/);
+assert.match(scFeed, /archverse-native-resize-handle/);
+assert.match(scFeed, /SC Feed settings/);
+assert.match(read(preview, "bin/sc-blueprint-tracker-window-preview"), /Preview 10/);
 assert.doesNotMatch(read(preview, "bin/sc-blueprint-tracker"), /SC_TRACKER_WIDGET_WINDOWS=preview/);
 assert.match(read(preview, "bin/sc-blueprint-tracker-window-preview"), /SC_TRACKER_WIDGET_WINDOWS=preview/);
 assert.match(read(preview, "bin/sc-blueprint-tracker-window-preview"), /electron\.log/);
@@ -87,6 +95,7 @@ const allowed = new Set([
   "ALPHA23-PROVENANCE.json", "FIELD-TEST.md", "README.md", "app/package-lock.json", "app/package.json",
   "app/electron/main.cjs", "app/electron/rapidocr-worker.cjs", "app/electron/widget-window-manager.cjs", "app/electron/widget-window-log-preload.cjs",
   "app/electron/widget-window-bindingchart-preload.cjs", "app/server/overlay/logview.html", "app/server/overlay/bindingwidget.html",
+  "app/electron/widget-window-scfeed-preload.cjs", "app/server/overlay/scfeed.html",
   "bin/sc-blueprint-tracker-window-preview", "SHA256SUMS",
 ]);
 const baseFiles = new Set(walk(base));
@@ -106,8 +115,8 @@ for (const required of allowed) {
 }
 
 const provenance = JSON.parse(read(preview, "ALPHA23-PROVENANCE.json"));
-assert.equal(provenance.widgetWindowPreview.productionWidgetsMigrated, 2);
-assert.deepEqual(provenance.widgetWindowPreview.migratedWidgets, ["logView", "bindingChart"]);
+assert.equal(provenance.widgetWindowPreview.productionWidgetsMigrated, 3);
+assert.deepEqual(provenance.widgetWindowPreview.migratedWidgets, ["logView", "bindingChart", "scFeed"]);
 assert.equal(
   provenance.protectedFiles["app/electron/main.cjs"],
   hash(path.join(preview, "app/electron/main.cjs")),

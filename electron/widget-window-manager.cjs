@@ -197,7 +197,11 @@ class WidgetWindowManager {
     const win = entry?.window;
     if (!entry || !win || win.isDestroyed?.()) return false;
     entry.requestedVisible = false;
-    if (!this.arrangeMode) win.hide();
+    if (this.heldWindowId === id) this.heldWindowId = null;
+    if (!this.arrangeMode) {
+      this.setInteractive(id, false);
+      win.hide();
+    }
     return true;
   }
 
@@ -298,7 +302,8 @@ class WidgetWindowManager {
       if (!win || win.isDestroyed?.()) continue;
       win.setMovable?.(this.arrangeMode);
       win.setResizable?.(this.arrangeMode);
-      this.setInteractive(id, this.arrangeMode);
+      if (entry.interactive === this.arrangeMode) this.sendState(id);
+      else this.setInteractive(id, this.arrangeMode);
       win.setFocusable?.(false);
       win.moveTop?.();
       if (this.arrangeMode) {

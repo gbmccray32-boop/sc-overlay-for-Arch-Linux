@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ArchVerse Preview 10
+Comment=Star Citizen companion overlay
+Exec=archverse-preview10
+Icon=archverse-preview10
+Terminal=false
+Categories=Game;Utility;

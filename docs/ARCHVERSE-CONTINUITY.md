@@ -12,6 +12,43 @@ baseline, current target, field result, open problem, or next step changes.
 
 Do not convert one label into another without new evidence.
 
+## Candidate 19 Preview 10 — November 20, 2026
+
+The verified foundation branch tip before implementation was
+`47a5af7a2e6a529d4b4f0909a905022dc34c90fa`. The Preview 9 GitHub Actions artifact was no
+longer listed. Rebuilding its archive using the pinned release and Preview 9 workflow produced
+the recorded SHA-256 `943185b8e8f5c7635d94ebe00ecf8a7ee69cf7989bf60c05f3ca037018d29c02`.
+The retrieved Preview 9 field log also matched its recorded checksum. The upstream target
+was left pinned.
+
+Preview 10 adds SC Feed to the opt-in native windows alongside Log and Infographic Viewer.
+It uses the shared appearance menu and layout storage. Idle SC Feed stays outside held-F
+hit testing, and hiding an active native widget clears its input latch. The ordinary launcher
+still offers the Candidate 19 Canvas. Omarchy/Hyprland is the primary field target using
+the existing XWayland backend. See [installation and field test](ARCHVERSE-PREVIEW10-FIELD-TEST.md).
+
+**Automated verified locally:** TypeScript, widget-window and worker shutdown checks,
+Linux hotkey lock, renderer and startup audits, Linux bridge, Gamescope pointer, keyboard,
+capture/session/cadence, encoder, portal, refinery, preload, and RapidOCR controls passed.
+All four extracted-package Electron window tests passed on the Omarchy XWayland session.
+Hyprland sometimes adjusted the initial position or size in the smoke tests. The tests
+use the compositor's actual initial rectangle to verify move and resize deltas.
+Full launcher smoke testing with a temporary profile loaded all three widget windows
+and started the sidecar. The unpacked smoke run reported EACCES for physical keyboard
+devices before installation of the included active-seat udev rule.
+
+**Packaged verified locally:** Both the Arch x86-64 package and portable archive passed
+their outer checksums. The extracted Arch payload passed its internal manifest,
+and package metadata and launcher entries were inspected. Package contents were compared
+against Candidate 19 and reconstructed Preview 9 to confirm the capture, OCR, and sidecar
+payloads remained byte-identical. Artifact checksums are in the delivery directory.
+
+**Unverified:** Installation on the live system and Star Citizen field behavior, including
+physical held-F, focus, click-through, restored window geometry, exact capture source and
+latency, and non-Gamescope fallback. CachyOS/KDE, Nobara/Fedora KDE, and Debian KDE smoke
+tests have not been repeated for Preview 10. Next: install the test package and run the
+Omarchy field script with the existing game launch settings.
+
 ## Candidate 19 multi-window migration foundation — September 28, 2026
 
 Work branch: `agent/candidate19-multi-window-foundation`, based exactly on Candidate 19 commit

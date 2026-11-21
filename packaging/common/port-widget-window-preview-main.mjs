@@ -90,7 +90,7 @@ function registerWidgetWindowPreviewIpc() {
   if (widgetWindowPreviewIpcReady) return;
   widgetWindowPreviewIpcReady = true;
   const nativeWidgetIdForSender = (event) => {
-    for (const id of ["logView", "bindingChart"]) {
+    for (const id of ["logView", "bindingChart", "scFeed"]) {
       if (event?.sender === widgetWindowPreview?.get(id)?.webContents) return id;
     }
     return null;
@@ -102,7 +102,7 @@ function registerWidgetWindowPreviewIpc() {
   });
   ipcMain.on("widget-window:typing-requested", (event) => {
     if (ownsSender(event, "logView")) {
-      console.log("[widget-window] Log filter typing deferred; focusless Preview 7 remains read-only");
+      console.log("[widget-window] Log filter typing deferred; focusless native Log remains read-only");
     }
   });
   ipcMain.on("widget-window:typing-ended", (event) => {
@@ -143,6 +143,14 @@ function registerWidgetWindowPreviewIpc() {
     const selected = result.filePaths[0];
     await postConfig({ bindingPng: selected });
     return selected;
+  });
+  ipcMain.on("widget-window:active", (event, on) => {
+    if (ownsSender(event, "scFeed")) widgetWindowPreview.setContentActive("scFeed", on === true);
+  });
+  ipcMain.on("widget-window:open-url", (event, url) => {
+    if (ownsSender(event, "scFeed") && typeof url === "string" && /^https:\\/\\//i.test(url)) {
+      shell.openExternal(url).catch(() => {});
+    }
   });
   ipcMain.on("widget-window:drag", (event, value) => {
     const id = nativeWidgetIdForSender(event);
@@ -217,6 +225,25 @@ function syncNativeBindingChartWindow(on) {
   }
   return true;
 }
+function syncNativeScFeedWindow(on) {
+  if (!widgetWindowPreview?.enabled()) return false;
+  if (!on) {
+    widgetWindowPreview.hide("scFeed");
+    return true;
+  }
+  let win = widgetWindowPreview.get("scFeed");
+  if (!win || win.isDestroyed?.()) {
+    const zone = centeredDefaultZone();
+    win = widgetWindowPreview.create({
+      id: "scFeed", page: "scfeed.html", title: "SC Feed", notifier: true,
+      preloadPath: path.join(__dirname, "widget-window-scfeed-preload.cjs"),
+      bounds: { x: zone.x + Math.max(24, zone.width - 420), y: zone.y + 80, width: 400, height: 210 },
+    });
+    win?.webContents?.once("did-finish-load", () => widgetWindowPreview.sendState("scFeed"));
+  }
+  widgetWindowPreview.show("scFeed");
+  return true;
+}
 function createWidgetWindowPreview() {
   if (widgetWindowPreview) return widgetWindowPreview.enabled();
   widgetWindowPreview = new WidgetWindowManager({
@@ -230,7 +257,7 @@ function createWidgetWindowPreview() {
   });
   if (!widgetWindowPreview.enabled()) return false;
   registerWidgetWindowPreviewIpc();
-  console.log("[widget-window] native-window Preview 9 enabled; Log and Infographic Viewer migrated; all other widgets remain on the Canvas");
+  console.log("[widget-window] native-window Preview 10 enabled; Log, Infographic Viewer, and SC Feed migrated; all other widgets remain on the Canvas");
   return true;
 }
 
@@ -267,7 +294,7 @@ export function portWidgetWindowPreviewMain(input) {
   main = mustReplace(
     main,
     "let relockTimer = null; // Linux safety: automatically restore click-through after temporary interaction",
-    "let relockTimer = null; // Linux safety: automatically restore click-through after temporary interaction\nlet widgetWindowPreview = null; // ARCHVERSE_WIDGET_WINDOW_PREVIEW: opt-in Log and Infographic Viewer migration",
+    "let relockTimer = null; // Linux safety: automatically restore click-through after temporary interaction\nlet widgetWindowPreview = null; // ARCHVERSE_WIDGET_WINDOW_PREVIEW: opt-in native widget migration",
     "widget preview state",
   );
   main = mustReplace(main, "// What the shell believes about the displays and where it actually put the window. Posted to the", previewRuntime, "widget preview runtime");
@@ -301,6 +328,18 @@ export function portWidgetWindowPreviewMain(input) {
     'function sendBindingChartVisible(state){ try { overlay?.webContents.send("overlay:bindingchart-visible", state); } catch {} }',
     'function sendBindingChartVisible(state){\n  const on = state?.on === true;\n  if (nativeLogPreviewRequested()) {\n    try { overlay?.webContents.send("overlay:bindingchart-visible", { on: false, nativeWindow: true }); } catch {}\n    syncNativeBindingChartWindow(on);\n    return;\n  }\n  try { overlay?.webContents.send("overlay:bindingchart-visible", state); } catch {}\n}',
     "native Infographic Viewer visibility routing",
+  );
+  main = mustReplace(
+    main,
+    'function sendScFeedVisible(state) { try { overlay?.webContents.send("overlay:scfeed-visible", state); } catch {} }',
+    `function sendScFeedVisible(state) {
+  if (syncNativeScFeedWindow(state?.on === true)) {
+    try { overlay?.webContents.send("overlay:scfeed-visible", { on: false, nativeWindow: true }); } catch {}
+    return;
+  }
+  try { overlay?.webContents.send("overlay:scfeed-visible", state); } catch {}
+}`,
+    "native SC Feed visibility routing",
   );
   main = mustReplace(
     main,

@@ -1,0 +1,44 @@
+# ArchVerse Alpha 23 · Candidate 19 · Preview 10
+
+Preview 10 adds SC Feed as the third independent window beside Log and Infographic Viewer.
+The primary field target is Omarchy with Hyprland and XWayland on x86-64. The desktop and window
+handling use the existing XWayland backend. The Arch package has a separate launcher entry and
+uses a fresh profile by default. The portable archive keeps the same Linux runtime for
+CachyOS/KDE, Nobara/Fedora KDE, and Debian KDE.
+
+## Install on Omarchy
+
+Verify the downloaded files with `sha256sum -c SHA256SUMS` from their directory.
+Install the Preview 10 package with `sudo pacman -U ./archverse-overlay-preview10-*.pkg.tar.zst`.
+Open **ArchVerse Preview 10** from the app launcher or run `archverse-preview10` in a terminal.
+Close any other ArchVerse instance first. The preview profile and its log are under
+`~/.config/sc-blueprint-tracker-preview10/` (or under `$XDG_CONFIG_HOME`).
+If needed, set the LIVE game log location in setup. Keep the verified game launch settings,
+including any Gamescope options, for comparison with your previous run.
+
+For a portable install, extract the archive and run `./bin/sc-blueprint-tracker-window-preview`
+from its extracted directory. To use a separate profile, set
+`SC_TRACKER_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/sc-blueprint-tracker-preview10"`
+before launching. The ordinary `./bin/sc-blueprint-tracker` launcher opens the Candidate 19 Canvas.
+
+## Field test on Hyprland
+
+1. Open the Widgets menu and enable Log, Infographic Viewer, and SC Feed. Idle SC Feed should be
+   invisible and its screen area should pass clicks through to Star Citizen.
+2. Press Shift+F6. The SC Feed sample card should appear. Move it by its header, resize it from
+   the lower-right corner, and change Text size and fades from its gear. Check that each window
+   has independent settings. Exit arrange mode and verify the sample disappears. Restart and
+   confirm the size, position, and appearance persist.
+3. When a real SC Feed card arrives, hold F and try its gear, alert settings, and dismiss.
+   Verify the game keeps focus, there is one cursor, and releasing F restores hard click-through.
+   Disable SC Feed and check that its former screen area still passes input through.
+4. Repeat held-F checks with Log and Infographic Viewer. Check that Game.log events appear in Log
+   and the viewer still supports Fit, 1:1, reload, and PNG selection.
+5. In the existing Gamescope setup, scan mineable signatures and check the log for
+   `gamescope-pipewire` and `Gamescope PipeWire node <id>`. Compare capture and OCR timing
+   with a run using the same setup. Then test without Gamescope to exercise the existing
+   fallback. Save the complete `electron.log` after each run because the preview launcher
+   starts a new log.
+
+Hyprland compositor behavior and in-game timings require field verification. Report the session
+type, game launch mode, widget being tested, and the complete log for any failed case.

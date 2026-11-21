@@ -93,16 +93,17 @@ const waitFor = async (predicate, label) => {
     () => win.webContents.executeJavaScript("document.documentElement.classList.contains('native-arrange')"),
     "Infographic Viewer arrange state",
   );
+  const initial = manager.bounds("bindingChart");
   await win.webContents.executeJavaScript("window.archverseNativeWidget.resize('start', 100, 100)");
   await win.webContents.executeJavaScript("window.archverseNativeWidget.resize('move', 180, 160)");
-  await waitFor(() => manager.bounds("bindingChart").width === 700, "Infographic Viewer resize IPC");
+  await waitFor(() => manager.bounds("bindingChart").width === initial.width + 80, "Infographic Viewer resize IPC");
   await win.webContents.executeJavaScript("window.archverseNativeWidget.resize('end', 180, 160)");
   manager.setArrangeMode(false);
-  assert.deepEqual(manager.bounds("bindingChart"), { x: 40, y: 40, width: 700, height: 400 });
+  assert.deepEqual(manager.bounds("bindingChart"), { ...initial, width: initial.width + 80, height: initial.height + 60 });
   assert.equal(manager.state("bindingChart").focusPolicy, "focusless-all-modes");
 
   manager.hide("bindingChart");
-  assert.equal(manager.updateHeldPointer({ x: 50, y: 50 }, true), null, "hidden Infographic Viewer must not own held F");
+  assert.equal(manager.updateHeldPointer({ x: initial.x + 10, y: initial.y + 10 }, true), null, "hidden Infographic Viewer must not own held F");
   manager.updateHeldPointer(null, false);
   manager.closeAll();
   console.log("native Infographic Viewer Electron smoke test: passed");

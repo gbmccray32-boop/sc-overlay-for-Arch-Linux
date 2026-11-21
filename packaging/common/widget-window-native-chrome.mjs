@@ -21,7 +21,7 @@ export const nativeWidgetChromeStyle = `
 
 // Shared renderer chrome for every migrated widget. The preload remains the security boundary:
 // this component can request only validated appearance changes and named application actions.
-export function nativeWidgetChromeScript({ title }) {
+export function nativeWidgetChromeScript({ title, panelId = "panel" }) {
   return `
     const nativeMenuButton = document.createElement("button");
     nativeMenuButton.type = "button";
@@ -52,7 +52,7 @@ export function nativeWidgetChromeScript({ title }) {
       const text = clamp(nativeAppearance.text, 0.7, 2);
       const panel = clamp(nativeAppearance.dim, 0.2, 1);
       const words = clamp(nativeAppearance.dimText, 0.2, 1);
-      const hovered = nativeAppearance.hoverFull !== false && document.querySelector("#panel:hover");
+      const hovered = nativeAppearance.hoverFull !== false && document.querySelector(${JSON.stringify("#" + panelId + ":hover")});
       document.documentElement.style.setProperty("--native-widget-text-scale", String(text));
       document.documentElement.style.setProperty("--wsurf", String(hovered ? 1 : panel));
       document.documentElement.style.setProperty("--wtext", String(hovered ? 1 : words));
@@ -95,8 +95,8 @@ export function nativeWidgetChromeScript({ title }) {
       if (action === "reset") applyNativeAppearance(next);
       if (action !== "arrange") nativeMenu.classList.remove("open");
     }));
-    document.getElementById("panel")?.addEventListener("mouseenter", () => applyNativeAppearance());
-    document.getElementById("panel")?.addEventListener("mouseleave", () => applyNativeAppearance());
+    document.getElementById(${JSON.stringify(panelId)})?.addEventListener("mouseenter", () => applyNativeAppearance());
+    document.getElementById(${JSON.stringify(panelId)})?.addEventListener("mouseleave", () => applyNativeAppearance());
     api.onMenuState?.(applyNativeAppearance);
     api.menuState().then(applyNativeAppearance);
   `;

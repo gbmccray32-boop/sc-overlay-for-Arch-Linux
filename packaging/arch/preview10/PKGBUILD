@@ -1,0 +1,40 @@
+pkgname=archverse-overlay-preview10
+pkgver=0.1.47.r31.alpha23.candidate19.windowpreview10
+pkgrel=1
+pkgdesc='ArchVerse Candidate 19 Preview 10 test build for Omarchy and Hyprland'
+arch=('x86_64')
+url='https://github.com/gbmccray32-boop/sc-overlay-for-Arch-Linux'
+license=('custom:FSL-1.1-MIT')
+options=('!strip' '!debug')
+depends=(
+  nodejs tesseract tesseract-data-eng pipewire wireplumber gstreamer
+  gst-plugin-pipewire gst-plugins-base gst-plugins-good xdg-desktop-portal
+  xdotool xorg-xprop xorg-xrandr imagemagick ffmpeg gtk3 nss alsa-lib
+  libxss libxtst libxrandr libxkbcommon at-spi2-core libdrm mesa libcups
+  libnotify libsecret xdg-utils
+)
+optdepends=(
+  'xorg-xwayland: X11 compatibility for Wayland desktops'
+  'xdg-desktop-portal-hyprland: Hyprland screen capture portal'
+  'xdg-desktop-portal-kde: KDE screen capture portal'
+  'spectacle: KDE screenshot fallback'
+  'kscreen: KDE multi-monitor geometry detection'
+)
+install=archverse-overlay.install
+
+package() {
+  local root="$startdir/payload"
+  local target="$pkgdir/opt/$pkgname"
+  (cd "$root" && sha256sum --quiet -c SHA256SUMS)
+  install -d "$target"
+  cp -a --no-preserve=ownership "$root/." "$target/"
+  chmod 4755 "$target/runtime/electron/chrome-sandbox"
+  install -Dm0755 "$startdir/archverse-preview10" "$pkgdir/usr/bin/archverse-preview10"
+  install -Dm0644 "$startdir/archverse-preview10.desktop" \
+    "$pkgdir/usr/share/applications/archverse-preview10.desktop"
+  install -Dm0644 "$root/app/build/icon.png" \
+    "$pkgdir/usr/share/icons/hicolor/256x256/apps/archverse-preview10.png"
+  install -Dm0644 "$root/LICENSE.md" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.md"
+  install -Dm0644 "$startdir/70-archverse-input.rules" \
+    "$pkgdir/usr/lib/udev/rules.d/70-archverse-preview10-input.rules"
+}
