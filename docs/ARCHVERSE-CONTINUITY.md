@@ -135,6 +135,20 @@ appearance tokens.
 Widget foundation, package, renderer audit and existing Linux bridge checks passed.
 Physical click, wheel, drag and focus behavior still require Omarchy field testing.
 
+### Preview 10 native input stability
+
+The release 7 field log showed input opening and closing within a single F hold,
+sometimes 1–22 ms after opening. The messages reported unchanged focus. Release 8
+enables the visible native window rectangles for the duration of F, so XWayland
+routes clicks and wheel events within those windows and routes the surrounding
+desktop normally. Native-only arrange gestures use delivered renderer mouse events.
+A transient global pointer sample can no longer close the gate. F-up disables input.
+
+Widget and package tests passed. A temporary XWayland widget on this Hyprland session
+reported a 1-pixel Electron passthrough shape before and after the held state, and
+the full widget input rectangle during the hold. Star Citizen click, wheel, drag, and
+fullscreen interaction still require a field retest.
+
 ## Candidate 19 multi-window migration foundation — September 28, 2026
 
 Work branch: `agent/candidate19-multi-window-foundation`, based exactly on Candidate 19 commit

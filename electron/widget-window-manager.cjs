@@ -188,11 +188,8 @@ class WidgetWindowManager {
     const entry = this.windows.get(id);
     const win = entry?.window;
     if (!entry || !win || win.isDestroyed?.()) return false;
-    if (this.mode === NATIVE_ONLY_MODE && !entry.requestedVisible) {
-      this.windows.delete(id);
-      this.windows.set(id, entry);
-    }
     entry.requestedVisible = true;
+    this.refreshNativeInput(id);
     if (typeof win.showInactive === "function") win.showInactive();
     else win.show();
     return true;
@@ -266,8 +263,21 @@ class WidgetWindowManager {
       this.heldWindowId = null;
       if (!this.arrangeMode) this.setInteractive(id, false);
     }
+    this.refreshNativeInput(id);
     this.sendState(id);
     return true;
+  }
+
+  refreshNativeInput(id) {
+    if (this.mode !== NATIVE_ONLY_MODE) return;
+    const entry = this.windows.get(id);
+    this.setInteractive(id, this.nativeInputHeld === true && entry?.requestedVisible === true
+      && (entry.contentActive || this.arrangeMode));
+  }
+
+  setNativeInputHeld(held) {
+    this.nativeInputHeld = held === true;
+    for (const id of this.windows.keys()) this.refreshNativeInput(id);
   }
 
   heldInteractionId() {
@@ -275,39 +285,29 @@ class WidgetWindowManager {
   }
 
   updateHeldPointer(point, held) {
-    const previous = this.heldWindowId;
+    if (this.mode === NATIVE_ONLY_MODE) return null;
     this.heldPointer = held === true ? point : null;
     if (held !== true) this.heldWindowId = null;
-    if (this.mode === NATIVE_ONLY_MODE && !this.containsPoint(this.heldWindowId, point)) this.heldWindowId = null;
     let hit = this.heldWindowId;
     if (!hit && held === true) {
-      const ids = this.mode === NATIVE_ONLY_MODE ? [...this.windows.keys()].reverse() : this.windows.keys();
-      for (const id of ids) {
+      for (const id of this.windows.keys()) {
         if (this.containsPoint(id, point)) {
           hit = id;
           this.heldWindowId = id;
-          this.logger.log?.(this.mode === NATIVE_ONLY_MODE
-            ? `[widget-window] ${id} hovered with F held`
-            : `[widget-window] ${id} latched until interaction-key release`);
+          this.logger.log?.(`[widget-window] ${id} latched until interaction-key release`);
           break;
         }
       }
     }
     for (const [id] of this.windows) {
       const inside = held === true && id === hit;
-      this.setInteractive(id, inside || (this.arrangeMode && this.mode !== NATIVE_ONLY_MODE));
-      if (inside && this.mode !== NATIVE_ONLY_MODE) {
+      this.setInteractive(id, this.arrangeMode || inside);
+      if (inside) {
         const win = this.get(id);
         if (typeof win?.showInactive === "function") win.showInactive();
         else win?.show?.();
         win?.moveTop?.();
       }
-    }
-    if (this.mode === NATIVE_ONLY_MODE && hit && hit !== previous) {
-      const entry = this.windows.get(hit);
-      this.windows.delete(hit);
-      this.windows.set(hit, entry);
-      entry.window.moveTop?.();
     }
     return hit;
   }
@@ -324,7 +324,9 @@ class WidgetWindowManager {
       if (!win || win.isDestroyed?.()) continue;
       win.setMovable?.(this.arrangeMode);
       win.setResizable?.(this.arrangeMode);
-      const interactive = this.arrangeMode && this.mode !== NATIVE_ONLY_MODE;
+      const interactive = this.mode === NATIVE_ONLY_MODE
+        ? this.nativeInputHeld === true && entry.requestedVisible && (entry.contentActive || this.arrangeMode)
+        : this.arrangeMode;
       if (entry.interactive === interactive) this.sendState(id);
       else this.setInteractive(id, interactive);
       win.setFocusable?.(false);
@@ -336,13 +338,6 @@ class WidgetWindowManager {
         win.hide?.();
       }
     }
-  }
-
-  moveActiveGesture(point) {
-    if (!point || !this.heldWindowId) return false;
-    if (this.drag?.id === this.heldWindowId) return this.dragTo(this.heldWindowId, point);
-    if (this.resize?.id === this.heldWindowId) return this.resizeTo(this.heldWindowId, point);
-    return false;
   }
 
   beginDrag(id, point) {
