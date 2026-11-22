@@ -44,7 +44,8 @@ export function nativeWidgetChromeScript({ title, panelId = "panel", iframeId = 
     head?.appendChild(nativeMenuButton);
     document.body.appendChild(nativeMenu);
 
-${iframeId ? `    const nativeAppearanceFrame = document.getElementById(${JSON.stringify(iframeId)});\n` : ""}    let nativeAppearance = { text: 1, dim: 1, dimText: 1, hoverFull: true };
+${iframeId ? `    const nativeAppearanceFrame = document.getElementById(${JSON.stringify(iframeId)});\n` : ""}    let nativeAppearanceInteractive = true;
+    let nativeAppearance = { text: 1, dim: 1, dimText: 1, hoverFull: true };
     const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || 0));
     const nativeFadeLabel = (value) => value >= 1 ? "Off" : Math.round(value * 100) + "%";
     const applyNativeAppearance = (next) => {
@@ -52,7 +53,7 @@ ${iframeId ? `    const nativeAppearanceFrame = document.getElementById(${JSON.s
       const text = clamp(nativeAppearance.text, 0.7, 2);
       const panel = clamp(nativeAppearance.dim, 0.2, 1);
       const words = clamp(nativeAppearance.dimText, 0.2, 1);
-      const hovered = nativeAppearance.hoverFull !== false && document.querySelector(${JSON.stringify("#" + panelId + ":hover")});
+      const hovered = nativeAppearanceInteractive && !nativeMenu.classList.contains("open") && nativeAppearance.hoverFull !== false && document.querySelector(${JSON.stringify("#" + panelId + ":hover")});
       document.documentElement.style.setProperty("--native-widget-text-scale", String(text));
       document.documentElement.style.setProperty("--wsurf", String(hovered ? 1 : panel));
       document.documentElement.style.setProperty("--wtext", String(hovered ? 1 : words));
@@ -74,24 +75,27 @@ ${iframeId ? `      try {
       const next = await api.updateAppearance(patch);
       applyNativeAppearance(next || patch);
     };
-    nativeMenuButton.addEventListener("click", async (event) => {
+    nativeMenuButton.addEventListener("click", (event) => {
       event.stopPropagation();
       const open = !nativeMenu.classList.contains("open");
       nativeMenu.classList.toggle("open", open);
-      if (open) applyNativeAppearance(await api.menuState());
+      applyNativeAppearance();
     });
     nativeMenu.addEventListener("pointerdown", (event) => event.stopPropagation());
     nativeMenu.addEventListener("click", (event) => event.stopPropagation());
     document.addEventListener("pointerdown", (event) => {
       if (!nativeMenu.classList.contains("open") || event.target.closest?.(".archverse-native-menu, .archverse-native-menu-button")) return;
       nativeMenu.classList.remove("open");
+      applyNativeAppearance();
     });
     nativeMenu.querySelectorAll("[data-native-text]").forEach((button) => button.addEventListener("click", () => {
       saveNativeAppearance({ text: clamp(nativeAppearance.text + Number(button.dataset.nativeText), 0.7, 2) });
     }));
-    nativeMenu.querySelectorAll("[data-native-range]").forEach((input) => input.addEventListener("change", () => {
-      saveNativeAppearance({ [input.dataset.nativeRange]: clamp(Number(input.value) / 100, 0.2, 1) });
-    }));
+    nativeMenu.querySelectorAll("[data-native-range]").forEach((input) => {
+      const patch = () => ({ [input.dataset.nativeRange]: clamp(Number(input.value) / 100, 0.2, 1) });
+      input.addEventListener("input", () => applyNativeAppearance(patch()));
+      input.addEventListener("change", () => saveNativeAppearance(patch()));
+    });
     nativeMenu.querySelector("[data-native-check]").addEventListener("change", (event) => {
       saveNativeAppearance({ hoverFull: event.currentTarget.checked });
     });

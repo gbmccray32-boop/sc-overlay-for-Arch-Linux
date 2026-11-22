@@ -159,6 +159,13 @@ function registerWidgetWindowPreviewIpc() {
     return null;
   };
   const ownsSender = (event, id) => nativeWidgetIdForSender(event) === id;
+  ipcMain.on("widget-window:fit-card", (event, height) => {
+    if (!nativeOnlyWidgetMode() || !ownsSender(event, "blueprint") || !Number.isFinite(height)) return;
+    const bounds = widgetWindowPreview.bounds("blueprint");
+    if (!bounds || widgetWindowPreview.resize?.id === "blueprint") return;
+    const nextHeight = Math.max(160, Math.min(900, Math.round(height)));
+    if (bounds.height !== nextHeight) widgetWindowPreview.setBounds("blueprint", { ...bounds, height: nextHeight });
+  });
   ipcMain.on("widget-window:ready", (event) => {
     const id = nativeWidgetIdForSender(event);
     if (id) widgetWindowPreview.sendState(id);

@@ -149,6 +149,19 @@ reported a 1-pixel Electron passthrough shape before and after the held state, a
 the full widget input rectangle during the hold. Star Citizen click, wheel, drag, and
 fullscreen interaction still require a field retest.
 
+### Preview 10 card view
+
+Release 9 removes the outer background and idle header from the standalone widget
+frames. Mission & BP Tracker fits its height to the card. Hold F to show the controls,
+or use Shift+F6 and hold F to arrange. Fade sliders preview changes live even with
+Full on hover enabled. An Electron fixture verified the compact height, hidden idle
+controls, and fade propagation to the card; packaged and Linux bridge checks passed.
+
+On the user’s Hyprland desktop, Star Citizen reported compositor and client fullscreen
+state 2. F transitions were present in the logs, and the user reported the same viewer
+could be clicked away from the game. The fullscreen input issue remains unverified
+in Borderless Windowed and is outside this card-rendering change.
+
 ## Candidate 19 multi-window migration foundation — September 28, 2026
 
 Work branch: `agent/candidate19-multi-window-foundation`, based exactly on Candidate 19 commit

@@ -24,6 +24,8 @@ const nativeWindowScript = `
 ${nativeWidgetChromeScript({ title: "Log" })}
 
     api.onState((state) => {
+      nativeAppearanceInteractive = state?.interactive === true;
+      applyNativeAppearance();
       arrange = state?.arrangeMode === true;
       document.documentElement.classList.toggle("native-arrange", arrange);
       if (!arrange && state?.interactive !== true) nativeMenu.classList.remove("open");

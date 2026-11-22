@@ -24,6 +24,8 @@ const nativeWindowScript = `
 ${nativeWidgetChromeScript({ title: "SC Feed", panelId: "card" })}
 
     api.onState((state) => {
+      nativeAppearanceInteractive = state?.interactive === true;
+      applyNativeAppearance();
       const wasArranging = arrange;
       arrange = state?.arrangeMode === true;
       if (arrange !== wasArranging) window.__scFeedPreview?.(arrange);
