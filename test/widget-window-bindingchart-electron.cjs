@@ -44,7 +44,11 @@ const waitFor = async (predicate, label) => {
     appearance = { ...appearance, ...value };
     return appearance;
   });
-  ipcMain.handle("widget-window:menu-action", (event) => owns(event) ? appearance : null);
+  ipcMain.handle("widget-window:menu-action", (event, action) => {
+    if (!owns(event)) return null;
+    if (action === "hide") manager.hide("bindingChart");
+    return appearance;
+  });
   ipcMain.handle("widget-window:binding-pick-png", (event) => {
     if (!owns(event)) return null;
     picked += 1;
@@ -102,7 +106,8 @@ const waitFor = async (predicate, label) => {
   assert.deepEqual(manager.bounds("bindingChart"), { ...initial, width: initial.width + 80, height: initial.height + 60 });
   assert.equal(manager.state("bindingChart").focusPolicy, "focusless-all-modes");
 
-  manager.hide("bindingChart");
+  await win.webContents.executeJavaScript(`document.querySelector('[title="Hide Infographic Viewer"]').click()`);
+  await waitFor(() => !manager.state("bindingChart").requestedVisible, "Hide button closes native viewer");
   assert.equal(manager.updateHeldPointer({ x: initial.x + 10, y: initial.y + 10 }, true), null, "hidden Infographic Viewer must not own held F");
   manager.updateHeldPointer(null, false);
   manager.closeAll();

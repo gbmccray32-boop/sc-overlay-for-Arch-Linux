@@ -23,6 +23,17 @@ const nativeWindowScript = `
 
 ${nativeWidgetChromeScript({ title: "Infographic Viewer" })}
 
+    const hideButton = document.createElement("button");
+    hideButton.type = "button";
+    hideButton.className = "hbtn";
+    hideButton.textContent = "Hide";
+    hideButton.title = "Hide Infographic Viewer";
+    hideButton.addEventListener("click", (event) => {
+      event.stopPropagation();
+      void api.menuAction("hide");
+    });
+    head?.appendChild(hideButton);
+
     api.onState((state) => {
       nativeAppearanceInteractive = state?.interactive === true;
       applyNativeAppearance();

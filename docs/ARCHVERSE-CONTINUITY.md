@@ -162,6 +162,15 @@ state 2. F transitions were present in the logs, and the user reported the same 
 could be clicked away from the game. The fullscreen input issue remains unverified
 in Borderless Windowed and is outside this card-rendering change.
 
+### Preview 10 Infographic Viewer Hide control
+
+Release 10 adds a Hide button to the native Infographic Viewer header. The sender-owned
+action uses the normal visibility setter, so the saved open flag and Widgets menu stay
+in sync. Reopening preserves the selected PNG and window layout. An Electron button
+smoke test and the package comparison passed. The release 8 field log confirmed native
+Mission Tracker and Mining drags and F transitions, without establishing where the
+compositor routed clicks over the fullscreen game.
+
 ## Candidate 19 multi-window migration foundation — September 28, 2026
 
 Work branch: `agent/candidate19-multi-window-foundation`, based exactly on Candidate 19 commit

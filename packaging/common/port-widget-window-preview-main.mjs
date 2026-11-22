@@ -193,6 +193,10 @@ function registerWidgetWindowPreviewIpc() {
   ipcMain.handle("widget-window:menu-action", (event, action) => {
     const id = nativeWidgetIdForSender(event);
     if (!id) return null;
+    if (action === "hide" && id === "bindingChart") {
+      setBindingChartVisible(false);
+      return null;
+    }
     if (action === "reset") return resetNativeWidgetAppearance(id);
     if (action === "arrange") { setMoveMode(true); return nativeWidgetAppearanceState(id); }
     if (action === "overlay-menu") {

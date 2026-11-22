@@ -91,6 +91,9 @@ assert.match(bindingChart, /window\.archverseNativeWidget/);
 assert.match(bindingChart, /archverse-native-widget-window/);
 assert.match(bindingChart, /archverse-native-resize-handle/);
 assert.match(bindingChart, /Infographic Viewer settings/);
+assert.match(bindingChart, /hideButton.textContent = "Hide"/);
+assert.match(bindingChart, /api.menuAction\("hide"\)/);
+assert.match(main, /action === "hide" && id === "bindingChart"[\s\S]*?setBindingChartVisible\(false\)/);
 
 const groupPolicy = main.match(/^const nativePreviewWidgetIds = [\s\S]*?^function nativeWidgetArrangeActive/m)?.[0];
 assert.ok(groupPolicy, "find the packaged native widget ownership policy");

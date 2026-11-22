@@ -1,6 +1,6 @@
 pkgname=archverse-overlay-preview10
 pkgver=0.1.47.r31.alpha23.candidate19.windowpreview10
-pkgrel=9
+pkgrel=10
 pkgdesc='ArchVerse Candidate 19 Preview 10 test build for Omarchy and Hyprland'
 arch=('x86_64')
 url='https://github.com/gbmccray32-boop/sc-overlay-for-Arch-Linux'
