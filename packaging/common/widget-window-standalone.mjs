@@ -27,8 +27,12 @@ export function standaloneWidgetPage() {
   .head { display: flex; align-items: center; gap: 8px; padding: 5px 8px; flex: none; }
   .head strong { flex: 1; font-size: calc(12px * var(--native-widget-text-scale, 1)); }
   .hbtn { color: inherit; background: transparent; border: 1px solid var(--border); cursor: pointer; }
-  html #panel.wpanel { background: transparent; border: 0; box-shadow: none; backdrop-filter: none; }
-  html:not(.native-arrange) .head { display: none; }
+  html #panel.wpanel { position: relative; background: transparent; border: 0; box-shadow: none;
+    backdrop-filter: none; border-radius: 12px; overflow: hidden; }
+  html:not(.native-arrange) .head { display: none; position: absolute; inset: 0 4px auto auto; z-index: 2; padding: 4px; }
+  html.widget-interactive:not(.native-arrange) #panel:hover .head,
+  html.widget-interactive:not(.native-arrange) body:has(.archverse-native-menu.open) .head { display: flex; }
+  html:not(.native-arrange) .head strong { display: none; }
   #panel > iframe { width: 100%; flex: 1; min-height: 0; border: 0; opacity: 1; }
   #resize { display: none; position: absolute; bottom: 0; right: 0; width: 28px; height: 28px;
     cursor: nwse-resize; color: var(--cyan-text); background: var(--panel-solid); touch-action: none; }
@@ -60,7 +64,7 @@ ${nativeWidgetChromeStyle}
     function reportCardHeight() {
       const card = frame.contentDocument?.getElementById("panel");
       if (!card) return;
-      api.fitCard(Math.ceil(card.getBoundingClientRect().height + head.getBoundingClientRect().height));
+      api.fitCard(Math.ceil(card.getBoundingClientRect().height + (document.documentElement.classList.contains("native-arrange") ? head.getBoundingClientRect().height : 0)));
     }
     frame.addEventListener("load", () => {
       observer?.disconnect();
@@ -68,7 +72,7 @@ ${nativeWidgetChromeStyle}
       const card = doc?.getElementById("panel");
       if (!card) return;
       const style = doc.createElement("style");
-      style.textContent = "html,body { margin:0; background:transparent; } #panel { box-sizing:border-box; width:100%; margin:0; transform:none; }"
+      style.textContent = "html,body { margin:0; background:transparent; } #panel { box-sizing:border-box; width:100%; margin:0; transform:none; border-radius:12px; overflow:hidden; }"
         + (compact ? "#panel .brandtab, #panel > .whood, #panel > #resizeHandle, #panel > #moveBanner { display:none !important; }" : "");
 
       doc.head.appendChild(style);
@@ -82,16 +86,78 @@ ${nativeWidgetChromeStyle}
 
 ${nativeWidgetChromeScript({ title: "Widget", iframeId: "content" })}
 
+    if (id === "mining") {
+      const miningOptions = document.createElement("details");
+      miningOptions.innerHTML = '<summary>Resource OCR</summary>'
+        + '<label><input type="checkbox" data-ocr-enable> Enable Mining Scanner OCR</label>'
+        + '<div data-ocr-region></div><p role="status"></p>';
+      nativeMenu.appendChild(miningOptions);
+      const enable = miningOptions.querySelector("[data-ocr-enable]");
+      const status = miningOptions.querySelector("[role=status]");
+      const defaults = { x: 0.33, y: 0.26, w: 0.34, h: 0.225 };
+      const sliders = {};
+      for (const [key, label] of Object.entries({ x: "Left", y: "Top", w: "Width", h: "Height" })) {
+        const row = document.createElement("label");
+        row.className = "archverse-native-menu-row";
+        row.innerHTML = "<span>" + label + "</span><input type=range max=100 step=0.5><output></output>";
+        const input = row.querySelector("input");
+        input.min = key === "w" || key === "h" ? "1" : "0";
+        const output = row.querySelector("output");
+        input.addEventListener("input", () => { output.textContent = input.value + "%"; });
+        sliders[key] = { input, output };
+        miningOptions.querySelector("[data-ocr-region]").appendChild(row);
+      }
+      const save = document.createElement("button");
+      save.type = "button";
+      save.className = "archverse-native-menu-action";
+      save.textContent = "Save Resource OCR";
+      miningOptions.appendChild(save);
+      save.addEventListener("click", async () => {
+        const region = Object.fromEntries(Object.entries(sliders).map(([key, { input }]) => [key, Number(input.value) / 100]));
+        if (region.x + region.w > 1.000001 || region.y + region.h > 1.000001) {
+          status.textContent = "Keep the region inside the game image.";
+          return;
+        }
+        try {
+          const response = await fetch("/api/config", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ miningAssistant: enable.checked, scanRegion: region, linuxOcrRegions: { resourceSignature: region } }),
+          });
+          if (!response.ok) throw new Error("save failed");
+          status.textContent = "Saved";
+        } catch { status.textContent = "Could not save OCR settings."; }
+      });
+      miningOptions.addEventListener("toggle", async () => {
+        if (!miningOptions.open) return;
+        try {
+          const response = await fetch("/api/config", { cache: "no-store" });
+          if (!response.ok) throw new Error("load failed");
+          const config = await response.json();
+          const region = config.linuxOcrRegions?.resourceSignature || config.scanRegion || defaults;
+          enable.checked = config.miningAssistant === true;
+          for (const [key, { input, output }] of Object.entries(sliders)) {
+            input.value = String(Math.round((region[key] ?? defaults[key]) * 200) / 2);
+            output.textContent = input.value + "%";
+          }
+          save.disabled = false;
+          status.textContent = "Percentages are relative to the captured game image.";
+        } catch { save.disabled = true; status.textContent = "Could not load OCR settings."; }
+      });
+      save.disabled = true;
+    }
+
+
     let arrange = false;
     let interactive = false;
     api.onState((state) => {
       arrange = state?.arrangeMode === true;
       interactive = state?.interactive === true;
+      document.documentElement.classList.toggle("widget-interactive", interactive);
       nativeAppearanceInteractive = interactive;
       applyNativeAppearance();
       document.documentElement.classList.toggle("native-arrange", arrange);
       document.getElementById("title").textContent = arrange && !interactive ? title + " · Hold F to move" : title;
-      if (!interactive || !arrange) nativeMenu.classList.remove("open");
+      if (!interactive) nativeMenu.classList.remove("open");
     });
 
     function routePointer(element, send) {

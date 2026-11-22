@@ -196,6 +196,22 @@ Canvas and sidecar changes. Keep the pin for the current test. Review upstream i
 separate port branch once the card and input baseline is field-confirmed. Import
 widget and data changes by behavior, then run the Linux contract and field checks.
 
+### Preview 10 widget controls and Mining OCR
+
+Release 13 places Quit ArchVerse at the top of the tray, uses normal app cleanup,
+and enforces a bounded exit if Electron stalls. Hosted cards clip to rounded corners
+and expose a floating gear on held-F hover without adding an idle header. The Resource
+Scanner gear can enable Mining Assistant OCR and edit the existing normalized Resource
+OCR region without creating a Canvas. The user's field profile had Mining Assistant
+disabled and no Mining heartbeat. The release leaves the explicit opt-in in the user's
+control. The region fields are percentages, and a draggable region preview is still
+absent in native-only mode.
+
+The release 12 log showed F opening the XWayland input gates while Star Citizen was
+active, even on multi-second holds. It does not identify the destination of those
+clicks. Fullscreen game input remains a separate unresolved issue. Capture, direct
+Gamescope PipeWire, the RapidOCR worker, and the sidecar matched release 12.
+
 ## Candidate 19 multi-window migration foundation — September 28, 2026
 
 Work branch: `agent/candidate19-multi-window-foundation`, based exactly on Candidate 19 commit

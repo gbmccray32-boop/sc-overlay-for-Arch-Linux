@@ -541,12 +541,14 @@ export function portWidgetWindowPreviewMain(input) {
   const trayViewer = '      { label: "Infographic Viewer", type: "checkbox", checked: bindingChartVisible, click: toggleBindingChart },';
   const traySettings = '      { label: "Settings…", click: openSettingsSurface },';
   const traySetup = '      { label: "Run setup again…", click: openSetup },';
+  const trayQuit = '      { label: "Quit", click: () => {\n          app.isQuitting = true;\n          app.quit();\n        } },';
+  main = mustReplace(main, trayQuit + "\n", "", "move Quit to the top of the tray");
   main = mustReplace(main, trayViewer + "\n", "", "move Infographic Viewer out of the long widget list");
   main = mustReplace(main, traySettings + "\n" + traySetup + "\n", "", "move configuration and setup to the top of the tray menu");
   main = mustReplace(
     main,
     "    Menu.buildFromTemplate([\n      {\n        label: \"Show in-game overlay\"",
-    "    Menu.buildFromTemplate([\n" + trayViewer + '\n      { label: "Configuration…", click: openSettingsSurface },\n      { label: "First-time setup…", click: openSetup },\n      { type: "separator" },\n      {\n        label: "Show in-game overlay"',
+    '    Menu.buildFromTemplate([\n      { label: "Quit ArchVerse", click: () => {\n          app.isQuitting = true;\n          const deadline = setTimeout(() => app.exit(0), 2500);\n          deadline.unref?.();\n          app.quit();\n        } },\n' + trayViewer + '\n      { label: "Configuration…", click: openSettingsSurface },\n      { label: "First-time setup…", click: openSetup },\n      { type: "separator" },\n      {\n        label: "Show in-game overlay"',
     "place frequently used controls first in the tray",
   );
   main = mustReplace(
