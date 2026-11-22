@@ -169,6 +169,9 @@ assert.match(read(preview, "app/server/overlay/widget-window-standalone.html"), 
 assert.match(main, /function updateFHoverHit\(\) \{\s*if \(nativeWidgetArrangeActive\(\)\) return;/);
 assert.match(main, /if \(widgetWindowPreview\?\.enabled\(\)\) overlay.showInactive\(\);\s*else overlay.show\(\);/);
 
+assert.match(main, /Menu\.buildFromTemplate\(\[\s*\{ label: "Infographic Viewer"[^\n]+\n\s*\{ label: "Configuration…"[^\n]+\n\s*\{ label: "First-time setup…"/);
+assert.match(read(preview, "app/server/overlay/widget-window-standalone.html"), /html:not\(\.native-arrange\) \.head \{ display: none; \}/);
+
 const allowed = new Set([
   "ALPHA23-PROVENANCE.json", "FIELD-TEST.md", "README.md", "app/package-lock.json", "app/package.json",
   "app/electron/main.cjs", "app/electron/rapidocr-worker.cjs", "app/electron/widget-window-manager.cjs", "app/electron/widget-window-log-preload.cjs",

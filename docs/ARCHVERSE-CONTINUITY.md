@@ -171,6 +171,16 @@ smoke test and the package comparison passed. The release 8 field log confirmed 
 Mission Tracker and Mining drags and F transitions, without establishing where the
 compositor routed clicks over the fullscreen game.
 
+### Preview 10 tray shortcuts and arrange chrome
+
+Release 11 keeps the standalone card header hidden during ordinary held-F interaction
+and exposes it in Shift+F6 arrange mode. Mission & BP Tracker also hides the leftover
+Canvas grip, reset, cog and close strip inside its standalone card. Infographic Viewer
+was present near the bottom of the tray’s long widget list. Its checked toggle now
+appears at the top alongside Configuration and First-time setup. The two configuration
+actions reuse the normal Settings window and setup wizard. The package, renderer and
+Linux bridge checks passed.
+
 ## Candidate 19 multi-window migration foundation — September 28, 2026
 
 Work branch: `agent/candidate19-multi-window-foundation`, based exactly on Candidate 19 commit

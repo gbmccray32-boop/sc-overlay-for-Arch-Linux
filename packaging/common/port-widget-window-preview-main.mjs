@@ -537,6 +537,17 @@ export function portWidgetWindowPreviewMain(input) {
       `route ${id} to its native-only window`,
     );
   }
+  const trayViewer = '      { label: "Infographic Viewer", type: "checkbox", checked: bindingChartVisible, click: toggleBindingChart },';
+  const traySettings = '      { label: "Settings…", click: openSettingsSurface },';
+  const traySetup = '      { label: "Run setup again…", click: openSetup },';
+  main = mustReplace(main, trayViewer + "\n", "", "move Infographic Viewer out of the long widget list");
+  main = mustReplace(main, traySettings + "\n" + traySetup + "\n", "", "move configuration and setup to the top of the tray menu");
+  main = mustReplace(
+    main,
+    "    Menu.buildFromTemplate([\n      {\n        label: \"Show in-game overlay\"",
+    "    Menu.buildFromTemplate([\n" + trayViewer + '\n      { label: "Configuration…", click: openSettingsSurface },\n      { label: "First-time setup…", click: openSetup },\n      { type: "separator" },\n      {\n        label: "Show in-game overlay"',
+    "place frequently used controls first in the tray",
+  );
   main = mustReplace(
     main,
     "function applyMouse() {\n  if (!overlay) return;",

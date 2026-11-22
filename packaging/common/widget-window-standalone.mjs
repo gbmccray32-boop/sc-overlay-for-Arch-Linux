@@ -28,7 +28,7 @@ export function standaloneWidgetPage() {
   .head strong { flex: 1; font-size: calc(12px * var(--native-widget-text-scale, 1)); }
   .hbtn { color: inherit; background: transparent; border: 1px solid var(--border); cursor: pointer; }
   html #panel { background: transparent; border: 0; box-shadow: none; backdrop-filter: none; }
-  html:not(.native-arrange):not(.widget-interactive) .head { display: none; }
+  html:not(.native-arrange) .head { display: none; }
   #panel > iframe { width: 100%; flex: 1; min-height: 0; border: 0; opacity: 1; }
   #resize { display: none; position: absolute; bottom: 0; right: 0; width: 28px; height: 28px;
     cursor: nwse-resize; color: var(--cyan-text); background: var(--panel-solid); touch-action: none; }
@@ -69,7 +69,7 @@ ${nativeWidgetChromeStyle}
       if (!card) return;
       const style = doc.createElement("style");
       style.textContent = "html,body { margin:0; background:transparent; } #panel { box-sizing:border-box; width:100%; margin:0; transform:none; }"
-        + (compact ? "#panel .brandtab { display:none; }" : "");
+        + (compact ? "#panel .brandtab, #panel > .whood, #panel > #resizeHandle, #panel > #moveBanner { display:none !important; }" : "");
 
       doc.head.appendChild(style);
       if (!compact) return;
@@ -87,12 +87,11 @@ ${nativeWidgetChromeScript({ title: "Widget", iframeId: "content" })}
     api.onState((state) => {
       arrange = state?.arrangeMode === true;
       interactive = state?.interactive === true;
-      document.documentElement.classList.toggle("widget-interactive", interactive);
       nativeAppearanceInteractive = interactive;
       applyNativeAppearance();
       document.documentElement.classList.toggle("native-arrange", arrange);
       document.getElementById("title").textContent = arrange && !interactive ? title + " · Hold F to move" : title;
-      if (!interactive) nativeMenu.classList.remove("open");
+      if (!interactive || !arrange) nativeMenu.classList.remove("open");
     });
 
     function routePointer(element, send) {
