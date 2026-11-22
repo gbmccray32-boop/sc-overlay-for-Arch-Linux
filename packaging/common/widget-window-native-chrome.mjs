@@ -33,7 +33,7 @@ export function nativeWidgetChromeScript({ title, panelId = "panel", iframeId = 
     nativeMenu.className = "archverse-native-menu";
     nativeMenu.innerHTML = '<div class="archverse-native-menu-section">This widget</div>'
       + '<div class="archverse-native-menu-row"><span>Text size</span><button type="button" class="hbtn" data-native-text="-0.1">A−</button><button type="button" class="hbtn" data-native-text="0.1">A+</button><span class="archverse-native-menu-value" data-native-value="text"></span></div>'
-      + '<label class="archverse-native-menu-row"><span>Panel fade</span><input type="range" min="20" max="100" step="5" data-native-range="dim"><span class="archverse-native-menu-value" data-native-value="dim"></span></label>'
+      + '<label class="archverse-native-menu-row"><span>Background fade</span><input type="range" min="0" max="95" step="5" data-native-range="dim"><span class="archverse-native-menu-value" data-native-value="dim"></span></label>'
       + '<label class="archverse-native-menu-row"><span>Text fade</span><input type="range" min="20" max="100" step="5" data-native-range="dimText"><span class="archverse-native-menu-value" data-native-value="dimText"></span></label>'
       + '<label class="archverse-native-menu-row"><span>Full on hover</span><input type="checkbox" data-native-check="hoverFull"></label>'
       + '<button type="button" class="archverse-native-menu-action" data-native-action="reset">↺ Reset position, size, and appearance</button>'
@@ -51,7 +51,7 @@ ${iframeId ? `    const nativeAppearanceFrame = document.getElementById(${JSON.s
     const applyNativeAppearance = (next) => {
       if (next && typeof next === "object") nativeAppearance = { ...nativeAppearance, ...next };
       const text = clamp(nativeAppearance.text, 0.7, 2);
-      const panel = clamp(nativeAppearance.dim, 0.2, 1);
+      const panel = clamp(nativeAppearance.dim, 0.05, 1);
       const words = clamp(nativeAppearance.dimText, 0.2, 1);
       const hovered = nativeAppearanceInteractive && !nativeMenu.classList.contains("open") && nativeAppearance.hoverFull !== false && document.querySelector(${JSON.stringify("#" + panelId + ":hover")});
       document.documentElement.style.setProperty("--native-widget-text-scale", String(text));
@@ -65,9 +65,11 @@ ${iframeId ? `      try {
         }
       } catch { /* embedded page is unavailable or has left the local sidecar */ }\n` : ""}      nativeMenu.querySelector('[data-native-value="text"]').textContent = Math.round(text * 100) + "%";
       for (const key of ["dim", "dimText"]) {
-        const value = key === "dim" ? panel : words;
-        nativeMenu.querySelector('[data-native-range="' + key + '"]').value = String(Math.round(value * 100));
-        nativeMenu.querySelector('[data-native-value="' + key + '"]').textContent = nativeFadeLabel(value);
+        const background = key === "dim";
+        const value = background ? Math.round((1 - panel) * 100) : Math.round(words * 100);
+        nativeMenu.querySelector('[data-native-range="' + key + '"]').value = String(value);
+        nativeMenu.querySelector('[data-native-value="' + key + '"]').textContent = background
+          ? value + "%" : nativeFadeLabel(words);
       }
       nativeMenu.querySelector('[data-native-check="hoverFull"]').checked = nativeAppearance.hoverFull !== false;
     };
@@ -92,7 +94,9 @@ ${iframeId ? `      try {
       saveNativeAppearance({ text: clamp(nativeAppearance.text + Number(button.dataset.nativeText), 0.7, 2) });
     }));
     nativeMenu.querySelectorAll("[data-native-range]").forEach((input) => {
-      const patch = () => ({ [input.dataset.nativeRange]: clamp(Number(input.value) / 100, 0.2, 1) });
+      const patch = () => input.dataset.nativeRange === "dim"
+        ? { dim: (100 - clamp(Number(input.value), 0, 95)) / 100 }
+        : { dimText: clamp(Number(input.value) / 100, 0.2, 1) };
       input.addEventListener("input", () => applyNativeAppearance(patch()));
       input.addEventListener("change", () => saveNativeAppearance(patch()));
     });

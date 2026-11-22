@@ -27,7 +27,7 @@ export function standaloneWidgetPage() {
   .head { display: flex; align-items: center; gap: 8px; padding: 5px 8px; flex: none; }
   .head strong { flex: 1; font-size: calc(12px * var(--native-widget-text-scale, 1)); }
   .hbtn { color: inherit; background: transparent; border: 1px solid var(--border); cursor: pointer; }
-  html #panel { background: transparent; border: 0; box-shadow: none; backdrop-filter: none; }
+  html #panel.wpanel { background: transparent; border: 0; box-shadow: none; backdrop-filter: none; }
   html:not(.native-arrange) .head { display: none; }
   #panel > iframe { width: 100%; flex: 1; min-height: 0; border: 0; opacity: 1; }
   #resize { display: none; position: absolute; bottom: 0; right: 0; width: 28px; height: 28px;
@@ -55,7 +55,7 @@ ${nativeWidgetChromeStyle}
     const frame = document.getElementById("content");
     document.getElementById("title").textContent = title;
     frame.title = title;
-    const compact = id === "blueprint";
+    const compact = id === "blueprint" || id === "mining";
     let observer;
     function reportCardHeight() {
       const card = frame.contentDocument?.getElementById("panel");

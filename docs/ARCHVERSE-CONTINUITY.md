@@ -181,6 +181,21 @@ appears at the top alongside Configuration and First-time setup. The two configu
 actions reuse the normal Settings window and setup wizard. The package, renderer and
 Linux bridge checks passed.
 
+### Preview 10 scanner fit, background fade and upstream review
+
+Release 12 fits the Resource Scanner host height to the card and removes the redundant
+host panel surface. The native background slider now expresses 0–95% fade, stores the
+corresponding opacity, and defaults text opacity independently. A temporary Electron
+fixture verified fitted height and live 95% fade. Package and Linux bridge checks
+passed. Capture, direct Gamescope PipeWire, RapidOCR and the sidecar matched release 11.
+
+The original upstream main was checked at `fe0ebc3670db78cc2c9f3239d5bbedae7d040758`.
+The latest verified tag was v0.1.50 at `9bed7a3e4eb4932aa8b6141a6da64f9fa3237b2e`.
+Its diff from the frozen v0.1.47 baseline spans 60 files, including main, preload,
+Canvas and sidecar changes. Keep the pin for the current test. Review upstream in a
+separate port branch once the card and input baseline is field-confirmed. Import
+widget and data changes by behavior, then run the Linux contract and field checks.
+
 ## Candidate 19 multi-window migration foundation — September 28, 2026
 
 Work branch: `agent/candidate19-multi-window-foundation`, based exactly on Candidate 19 commit

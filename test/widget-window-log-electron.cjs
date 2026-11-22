@@ -85,10 +85,10 @@ const waitFor = async (predicate, label) => {
   await waitFor(() => appearance.text === 1.1, "native Log text-size persistence");
   await win.webContents.executeJavaScript(`(() => {
     const input = document.querySelector('[data-native-range="dim"]');
-    input.value = "65";
+    input.value = "95";
     input.dispatchEvent(new Event("change", { bubbles: true }));
   })()`);
-  await waitFor(() => appearance.dim === 0.65, "native Log fade persistence");
+  await waitFor(() => appearance.dim === 0.05, "native Log fade persistence");
   await win.webContents.executeJavaScript("document.querySelector('[data-native-action=\"overlay-menu\"]').click()");
   await waitFor(() => menuActions.includes("overlay-menu"), "native Overlay App menu action");
   await win.webContents.executeJavaScript("document.getElementById('panel').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))");

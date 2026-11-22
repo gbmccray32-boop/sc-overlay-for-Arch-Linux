@@ -116,11 +116,11 @@ function nativeWidgetAppearanceState(id) {
   const saved = readWidgets()?.[id] || {};
   const clamp = (value, min, max, fallback) => value != null && Number.isFinite(Number(value))
     ? Math.max(min, Math.min(max, Number(value))) : fallback;
-  const dim = clamp(saved.dim, 0.2, 1, 1);
+  const dim = clamp(saved.dim, 0.05, 1, 1);
   return {
     text: clamp(saved.text, 0.7, 2, 1),
     dim,
-    dimText: clamp(saved.dimText, 0.2, 1, dim),
+    dimText: clamp(saved.dimText, 0.2, 1, 1),
     hoverFull: saved.hoverFull !== false,
   };
 }
@@ -133,7 +133,7 @@ function updateNativeWidgetAppearance(id, value) {
   }
   for (const key of ["dim", "dimText"]) {
     if (Object.hasOwn(value, key) && Number.isFinite(Number(value[key]))) {
-      patch[key] = Math.max(0.2, Math.min(1, Math.round(Number(value[key]) * 100) / 100));
+      patch[key] = Math.max(key === "dim" ? 0.05 : 0.2, Math.min(1, Math.round(Number(value[key]) * 100) / 100));
     }
   }
   if (Object.hasOwn(value, "hoverFull")) patch.hoverFull = value.hoverFull === true;
@@ -160,11 +160,12 @@ function registerWidgetWindowPreviewIpc() {
   };
   const ownsSender = (event, id) => nativeWidgetIdForSender(event) === id;
   ipcMain.on("widget-window:fit-card", (event, height) => {
-    if (!nativeOnlyWidgetMode() || !ownsSender(event, "blueprint") || !Number.isFinite(height)) return;
-    const bounds = widgetWindowPreview.bounds("blueprint");
-    if (!bounds || widgetWindowPreview.resize?.id === "blueprint") return;
+    const id = nativeWidgetIdForSender(event);
+    if (!nativeOnlyWidgetMode() || (id !== "blueprint" && id !== "mining") || !Number.isFinite(height)) return;
+    const bounds = widgetWindowPreview.bounds(id);
+    if (!bounds || widgetWindowPreview.resize?.id === id) return;
     const nextHeight = Math.max(160, Math.min(900, Math.round(height)));
-    if (bounds.height !== nextHeight) widgetWindowPreview.setBounds("blueprint", { ...bounds, height: nextHeight });
+    if (bounds.height !== nextHeight) widgetWindowPreview.setBounds(id, { ...bounds, height: nextHeight });
   });
   ipcMain.on("widget-window:ready", (event) => {
     const id = nativeWidgetIdForSender(event);
