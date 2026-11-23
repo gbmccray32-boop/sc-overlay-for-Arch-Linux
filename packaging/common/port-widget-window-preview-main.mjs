@@ -81,17 +81,17 @@ function toggleResourceOcrOutline() {
   widgetWindowPreview.setBounds(resourceOcrOutlineId, bounds);
   return { message: "Outline shown. Press Shift+F6 and hold F to move or resize it." };
 }
-function saveResourceOcrOutline(id) {
-  if (id !== resourceOcrOutlineId || !resourceOutlineCapture) return;
+async function saveResourceOcrOutline(id) {
+  if (id !== resourceOcrOutlineId || !resourceOutlineCapture) return { message: "Show the OCR outline first." };
   const bounds = widgetWindowPreview.bounds(id);
-  if (!bounds) return;
+  if (!bounds) return { message: "OCR outline is unavailable." };
   const frame = resourceOutlineCapture;
   const current = getOcrCaptureInfo?.();
   if (!current || ["x", "y", "width", "height"].some((key) => current[key] !== frame[key])) {
     console.warn("[widget-window] Resource OCR area not saved: capture display changed; reopen the outline");
     widgetWindowPreview.hide(id);
     resourceOutlineCapture = null;
-    return;
+    return { message: "Capture display changed. Reopen the outline on the game display." };
   }
   const width = Math.min(bounds.width, frame.width);
   const height = Math.min(bounds.height, frame.height);
@@ -99,7 +99,18 @@ function saveResourceOcrOutline(id) {
   const top = Math.max(0, Math.min(frame.height - height, bounds.y - frame.y));
   const region = { x: left / frame.width, y: top / frame.height, w: width / frame.width, h: height / frame.height };
   widgetWindowPreview.setBounds(id, { x: frame.x + left, y: frame.y + top, width, height });
-  void postConfig({ scanRegion: region, linuxOcrRegions: { resourceSignature: region } });
+  try {
+    const response = await fetch("http://127.0.0.1:" + PORT + "/api/config", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ scanRegion: region, linuxOcrRegions: { resourceSignature: region } }),
+    });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    console.log("[widget-window] Resource OCR area saved " + JSON.stringify(region));
+    return { message: "Saved OCR crop from the visible outline." };
+  } catch (error) {
+    console.warn("[widget-window] Resource OCR area save failed: " + String(error));
+    return { message: "Could not save the OCR crop." };
+  }
 }
 function refreshNativeOnlyVisibility() {
   syncStandaloneNativeWidget("blueprint", true);
@@ -269,6 +280,9 @@ function registerWidgetWindowPreviewIpc() {
     const id = nativeWidgetIdForSender(event);
     if (!id) return null;
     if (action === "resource-ocr-outline" && nativeOnlyWidgetMode() && id === "mining") return toggleResourceOcrOutline();
+    if (action === "save-resource-ocr-outline" && nativeOnlyWidgetMode() && id === "mining") {
+      return saveResourceOcrOutline(resourceOcrOutlineId);
+    }
     if (action === "hide" && id === "bindingChart") {
       setBindingChartVisible(false);
       return null;

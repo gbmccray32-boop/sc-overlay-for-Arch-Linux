@@ -128,6 +128,15 @@ ${nativeWidgetChromeScript({ title: "Widget", iframeId: "content" })}
       outlineButton.className = "archverse-native-menu-action";
       outlineButton.textContent = "Show / hide OCR outline";
       miningOptions.appendChild(outlineButton);
+      const saveOutline = document.createElement("button");
+      saveOutline.type = "button";
+      saveOutline.className = "archverse-native-menu-action";
+      saveOutline.textContent = "Use visible outline as OCR crop";
+      miningOptions.appendChild(saveOutline);
+      saveOutline.addEventListener("click", async () => {
+        const result = await api.menuAction("save-resource-ocr-outline");
+        status.textContent = result?.message || "OCR outline unavailable.";
+      });
       outlineButton.addEventListener("click", async () => {
         const result = await api.menuAction("resource-ocr-outline");
         status.textContent = result?.message || "OCR outline unavailable.";

@@ -173,7 +173,7 @@ assert.match(main, /Menu\.buildFromTemplate\(\[\s*\{ label: "Quit ArchVerse"[\s\
 assert.match(read(preview, "app/server/overlay/widget-window-standalone.html"), /html:not\(\.native-arrange\) \.head \{ display: none;/);
 
 assert.match(main, /action === "resource-ocr-outline" && nativeOnlyWidgetMode\(\) && id === "mining"/);
-assert.match(main, /postConfig\(\{ scanRegion: region, linuxOcrRegions: \{ resourceSignature: region \} \}\)/);
+assert.match(main, /JSON.stringify\(\{ scanRegion: region, linuxOcrRegions: \{ resourceSignature: region \} \}\)/);
 assert.match(read(preview, "app/server/overlay/widget-window-standalone.html"), /Show \/ hide OCR outline/);
 
 const baseCapture = read(base, "app/electron/capture.cjs");
