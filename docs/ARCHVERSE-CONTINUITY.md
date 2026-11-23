@@ -245,6 +245,23 @@ to pass. Automated tests passed for boundary exit, F-up, denied activation, and 
 external focus change. Fullscreen Star Citizen drag remains a field check. The
 normal non-arrange held-F path and capture payloads remain unchanged.
 
+### Preview 10 drag sampling and capture display retention
+
+Release 15 field logs confirmed several native widget drags, including the OCR
+outline, but showed inconsistent movement while the window was being repositioned.
+Release 16 samples pointer start and movement through one host coordinate source
+while the widget owns focus. It suspends card auto-fit during a drag or resize,
+and defers the pointer boundary check until the active gesture ends. F-up and
+external focus loss still stop the operation.
+
+The same field run showed portal timeouts, X11 fallback errors, and frames normalized
+to 1080×1920. The packaged capture and location paths now reuse the last verified
+game rectangle when a foreground report lacks geometry. The OCR outline rejects
+a saved edit if the capture display changed while it was open. No capture backend,
+frame-source string, confirmation gate, OCR worker, or sidecar was changed. Fullscreen
+stacking remains a separate Hyprland issue. Borderless Windowed is the next live
+test for an outline that stays behind the game.
+
 ## Candidate 19 multi-window migration foundation — September 28, 2026
 
 Work branch: `agent/candidate19-multi-window-foundation`, based exactly on Candidate 19 commit

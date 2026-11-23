@@ -176,9 +176,15 @@ assert.match(main, /action === "resource-ocr-outline" && nativeOnlyWidgetMode\(\
 assert.match(main, /postConfig\(\{ scanRegion: region, linuxOcrRegions: \{ resourceSignature: region \} \}\)/);
 assert.match(read(preview, "app/server/overlay/widget-window-standalone.html"), /Show \/ hide OCR outline/);
 
+const baseCapture = read(base, "app/electron/capture.cjs");
+assert.equal(read(preview, "app/electron/capture.cjs"),
+  baseCapture.replaceAll("gameForeground ? fg.rect : lastGameRect", "gameForeground && fg.rect ? fg.rect : lastGameRect"),
+  "capture changes only how a verified game rectangle survives missing foreground geometry");
+assert.match(main, /value.phase === "move" && !nativeOnlyWidgetMode\(\)/);
+
 const allowed = new Set([
   "ALPHA23-PROVENANCE.json", "FIELD-TEST.md", "README.md", "app/package-lock.json", "app/package.json",
-  "app/electron/main.cjs", "app/electron/native-widget-focus.cjs", "app/electron/rapidocr-worker.cjs", "app/electron/widget-window-manager.cjs", "app/electron/widget-window-log-preload.cjs",
+  "app/electron/main.cjs", "app/electron/capture.cjs", "app/electron/native-widget-focus.cjs", "app/electron/rapidocr-worker.cjs", "app/electron/widget-window-manager.cjs", "app/electron/widget-window-log-preload.cjs",
   "app/electron/widget-window-bindingchart-preload.cjs", "app/server/overlay/logview.html", "app/server/overlay/bindingwidget.html",
   "app/electron/widget-window-scfeed-preload.cjs", "app/server/overlay/scfeed.html", "app/server/overlay/canvas.js",
   "app/server/overlay/widget-window-standalone.html", "bin/sc-blueprint-tracker-window-preview", "SHA256SUMS",

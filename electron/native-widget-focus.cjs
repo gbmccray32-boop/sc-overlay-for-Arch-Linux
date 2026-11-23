@@ -55,7 +55,7 @@ function createNativeWidgetFocus({ manager, pointer, capturePrevious, ownsFocus,
       return;
     }
     if (!win.isFocused()) { lost("focus changed externally"); return; }
-    if (point && manager.containsPoint(id, point)) {
+    if (manager.drag?.id === id || manager.resize?.id === id || (point && manager.containsPoint(id, point))) {
       lease.missSince = null;
     } else {
       lease.missSince ??= now;

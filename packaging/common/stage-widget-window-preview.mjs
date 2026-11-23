@@ -40,6 +40,14 @@ fs.writeFileSync(
   path.join(out, "app/server/overlay/scfeed.html"),
   portNativeScFeedWindow(read("app/server/overlay/scfeed.html")),
 );
+// Keep the verified Star Citizen display through anonymous Wayland foreground reports.
+const capturePath = "app/electron/capture.cjs";
+const capture = read(capturePath);
+const captureGeometry = "gameForeground ? fg.rect : lastGameRect";
+if (capture.split(captureGeometry).length !== 3) throw new Error("Expected capture and location geometry selectors");
+const previewCapture = capture.replaceAll(captureGeometry,
+  "gameForeground && fg.rect ? fg.rect : lastGameRect");
+fs.writeFileSync(path.join(out, capturePath), previewCapture);
 const standalonePath = "app/server/overlay/widget-window-standalone.html";
 fs.writeFileSync(path.join(out, standalonePath), standaloneWidgetPage());
 const canvasPath = "app/server/overlay/canvas.js";
@@ -75,7 +83,11 @@ provenance.widgetWindowPreview = {
   activation: "bin/sc-blueprint-tracker-window-preview",
   base: "Candidate 19",
 };
+if (provenance.protectedFiles?.[capturePath]) {
+  provenance.protectedFiles[capturePath] = hash(path.join(out, capturePath));
+}
 provenance.widgetWindowPreviewChangedFiles = [
+  capturePath,
   "app/electron/main.cjs",
   "app/electron/rapidocr-worker.cjs",
   "app/electron/widget-window-manager.cjs",

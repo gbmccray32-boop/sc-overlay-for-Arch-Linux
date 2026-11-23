@@ -86,6 +86,13 @@ function saveResourceOcrOutline(id) {
   const bounds = widgetWindowPreview.bounds(id);
   if (!bounds) return;
   const frame = resourceOutlineCapture;
+  const current = getOcrCaptureInfo?.();
+  if (!current || ["x", "y", "width", "height"].some((key) => current[key] !== frame[key])) {
+    console.warn("[widget-window] Resource OCR area not saved: capture display changed; reopen the outline");
+    widgetWindowPreview.hide(id);
+    resourceOutlineCapture = null;
+    return;
+  }
   const width = Math.min(bounds.width, frame.width);
   const height = Math.min(bounds.height, frame.height);
   const left = Math.max(0, Math.min(frame.width - width, bounds.x - frame.x));
@@ -130,11 +137,15 @@ function stopWidgetWindowPreviewPointerOperation() {
   widgetWindowPreviewPointerTimer = null;
 }
 function startWidgetWindowPreviewDrag(id, point) {
+  if (nativeOnlyWidgetMode()) {
+    if (!widgetWindowPreview.get(id)?.isFocused()) return;
+    try { point = screen.getCursorScreenPoint(); } catch { return; }
+  }
   if (!widgetWindowPreview.beginDrag(id, point)) return;
   stopWidgetWindowPreviewPointerOperation();
-  if (nativeOnlyWidgetMode()) return;
   widgetWindowPreviewPointerTimer = setInterval(() => {
     try {
+      if (nativeOnlyWidgetMode() && !widgetWindowPreview.get(id)?.isFocused()) return;
       const cursor = screen.getCursorScreenPoint();
       if (cursor && Number.isFinite(cursor.x) && Number.isFinite(cursor.y)) {
         widgetWindowPreview.dragTo(id, cursor);
@@ -145,14 +156,21 @@ function startWidgetWindowPreviewDrag(id, point) {
 }
 function endWidgetWindowPreviewDrag(id) {
   stopWidgetWindowPreviewPointerOperation();
+  if (nativeOnlyWidgetMode() && widgetWindowPreview.drag?.id === id && widgetWindowPreview.get(id)?.isFocused()) {
+    try { widgetWindowPreview.dragTo(id, screen.getCursorScreenPoint()); } catch {}
+  }
   if (widgetWindowPreview.endDrag(id)) saveResourceOcrOutline(id);
 }
 function startWidgetWindowPreviewResize(id, point) {
+  if (nativeOnlyWidgetMode()) {
+    if (!widgetWindowPreview.get(id)?.isFocused()) return;
+    try { point = screen.getCursorScreenPoint(); } catch { return; }
+  }
   if (!widgetWindowPreview.beginResize(id, point)) return;
   stopWidgetWindowPreviewPointerOperation();
-  if (nativeOnlyWidgetMode()) return;
   widgetWindowPreviewPointerTimer = setInterval(() => {
     try {
+      if (nativeOnlyWidgetMode() && !widgetWindowPreview.get(id)?.isFocused()) return;
       const cursor = screen.getCursorScreenPoint();
       if (cursor && Number.isFinite(cursor.x) && Number.isFinite(cursor.y)) {
         widgetWindowPreview.resizeTo(id, cursor);
@@ -163,6 +181,9 @@ function startWidgetWindowPreviewResize(id, point) {
 }
 function endWidgetWindowPreviewResize(id) {
   stopWidgetWindowPreviewPointerOperation();
+  if (nativeOnlyWidgetMode() && widgetWindowPreview.resize?.id === id && widgetWindowPreview.get(id)?.isFocused()) {
+    try { widgetWindowPreview.resizeTo(id, screen.getCursorScreenPoint()); } catch {}
+  }
   if (widgetWindowPreview.endResize(id)) saveResourceOcrOutline(id);
 }
 function nativeWidgetAppearanceState(id) {
@@ -216,7 +237,7 @@ function registerWidgetWindowPreviewIpc() {
     const id = nativeWidgetIdForSender(event);
     if (!nativeOnlyWidgetMode() || (id !== "blueprint" && id !== "mining") || !Number.isFinite(height)) return;
     const bounds = widgetWindowPreview.bounds(id);
-    if (!bounds || widgetWindowPreview.resize?.id === id) return;
+    if (!bounds || widgetWindowPreview.resize?.id === id || widgetWindowPreview.drag?.id === id) return;
     const nextHeight = Math.max(160, Math.min(900, Math.round(height)));
     if (bounds.height !== nextHeight) widgetWindowPreview.setBounds(id, { ...bounds, height: nextHeight });
   });
@@ -289,7 +310,7 @@ function registerWidgetWindowPreviewIpc() {
     const point = { x: Number(value.x), y: Number(value.y) };
     if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
     if (value.phase === "start") startWidgetWindowPreviewDrag(id, point);
-    else if (value.phase === "move") widgetWindowPreview.dragTo(id, point);
+    else if (value.phase === "move" && !nativeOnlyWidgetMode()) widgetWindowPreview.dragTo(id, point);
     else if (value.phase === "end") endWidgetWindowPreviewDrag(id);
   });
   ipcMain.on("widget-window:resize", (event, value) => {
@@ -299,7 +320,7 @@ function registerWidgetWindowPreviewIpc() {
     const point = { x: Number(value.x), y: Number(value.y) };
     if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
     if (value.phase === "start") startWidgetWindowPreviewResize(id, point);
-    else if (value.phase === "move") widgetWindowPreview.resizeTo(id, point);
+    else if (value.phase === "move" && !nativeOnlyWidgetMode()) widgetWindowPreview.resizeTo(id, point);
     else if (value.phase === "end") endWidgetWindowPreviewResize(id);
   });
 }
