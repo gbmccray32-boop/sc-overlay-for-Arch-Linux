@@ -29,7 +29,7 @@ export function standaloneWidgetPage() {
   .hbtn { color: inherit; background: transparent; border: 1px solid var(--border); cursor: pointer; }
   html #panel.wpanel { position: relative; background: transparent; border: 0; box-shadow: none;
     backdrop-filter: none; border-radius: 12px; overflow: hidden; }
-  html:not(.native-arrange) .head { display: none; position: absolute; inset: 0 4px auto auto; z-index: 2; padding: 4px; }
+  html:not(.native-arrange) .head { display: none; position: absolute; inset: auto 4px 0 auto; z-index: 2; padding: 4px; }
   html.widget-interactive:not(.native-arrange) #panel:hover .head,
   html.widget-interactive:not(.native-arrange) body:has(.archverse-native-menu.open) .head { display: flex; }
   html:not(.native-arrange) .head strong { display: none; }
@@ -38,6 +38,10 @@ export function standaloneWidgetPage() {
     cursor: nwse-resize; color: var(--cyan-text); background: var(--panel-solid); touch-action: none; }
   html.native-arrange #resize { display: block; }
   html.native-arrange .head { cursor: move; touch-action: none; background: rgba(var(--accent-rgb), 0.18); }
+  html.ocr-outline #panel.wpanel { border: 2px dashed #70dcea; outline: 1px solid #112326; outline-offset: -3px; }
+  html.ocr-outline #panel > iframe, html.ocr-outline .archverse-native-menu-button { display: none; }
+  html.ocr-outline:not(.native-arrange) .head { display: flex; inset: 0 auto auto 0; pointer-events: none; }
+  html.ocr-outline:not(.native-arrange) .head strong { display: block; background: #101e27; padding: 4px; }
 ${nativeWidgetChromeStyle}
 </style>
 </head>
@@ -52,8 +56,10 @@ ${nativeWidgetChromeStyle}
     const id = new URLSearchParams(location.hash.slice(1)).get("widgetId");
     const widgets = ${JSON.stringify(standaloneWidgets)};
     const api = window.archverseNativeWidget;
-    if (!api || !Object.hasOwn(widgets, id)) return;
-    const { title, page } = widgets[id];
+    const outline = id === "resourceOcrOutline";
+    if (!api || (!outline && !Object.hasOwn(widgets, id))) return;
+    const { title, page } = outline ? { title: "Resource OCR area" } : widgets[id];
+    document.documentElement.classList.toggle("ocr-outline", outline);
     const panel = document.getElementById("panel");
     const head = panel.querySelector(".head");
     const frame = document.getElementById("content");
@@ -61,6 +67,10 @@ ${nativeWidgetChromeStyle}
     frame.title = title;
     const compact = id === "blueprint" || id === "mining";
     let observer;
+    let requestedVisible = false;
+    const syncMiningAudio = () => {
+      if (id === "mining") frame.contentWindow?.__miningSetHidden?.(!requestedVisible);
+    };
     function reportCardHeight() {
       const card = frame.contentDocument?.getElementById("panel");
       if (!card) return;
@@ -68,6 +78,7 @@ ${nativeWidgetChromeStyle}
     }
     frame.addEventListener("load", () => {
       observer?.disconnect();
+      syncMiningAudio();
       const doc = frame.contentDocument;
       const card = doc?.getElementById("panel");
       if (!card) return;
@@ -82,7 +93,7 @@ ${nativeWidgetChromeStyle}
       observer.observe(head);
       reportCardHeight();
     });
-    frame.src = "/" + page;
+    if (page) frame.src = "/" + page;
 
 ${nativeWidgetChromeScript({ title: "Widget", iframeId: "content" })}
 
@@ -112,6 +123,15 @@ ${nativeWidgetChromeScript({ title: "Widget", iframeId: "content" })}
       save.className = "archverse-native-menu-action";
       save.textContent = "Save Resource OCR";
       miningOptions.appendChild(save);
+      const outlineButton = document.createElement("button");
+      outlineButton.type = "button";
+      outlineButton.className = "archverse-native-menu-action";
+      outlineButton.textContent = "Show / hide OCR outline";
+      miningOptions.appendChild(outlineButton);
+      outlineButton.addEventListener("click", async () => {
+        const result = await api.menuAction("resource-ocr-outline");
+        status.textContent = result?.message || "OCR outline unavailable.";
+      });
       save.addEventListener("click", async () => {
         const region = Object.fromEntries(Object.entries(sliders).map(([key, { input }]) => [key, Number(input.value) / 100]));
         if (region.x + region.w > 1.000001 || region.y + region.h > 1.000001) {
@@ -150,6 +170,8 @@ ${nativeWidgetChromeScript({ title: "Widget", iframeId: "content" })}
     let arrange = false;
     let interactive = false;
     api.onState((state) => {
+      requestedVisible = state?.requestedVisible === true;
+      syncMiningAudio();
       arrange = state?.arrangeMode === true;
       interactive = state?.interactive === true;
       document.documentElement.classList.toggle("widget-interactive", interactive);

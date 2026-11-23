@@ -144,6 +144,8 @@ class WidgetWindowManager {
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
+        ...(this.mode === NATIVE_ONLY_MODE && widget.id === "mining"
+          ? { autoplayPolicy: "no-user-gesture-required" } : {}),
       },
     });
 
@@ -192,6 +194,7 @@ class WidgetWindowManager {
     this.refreshNativeInput(id);
     if (typeof win.showInactive === "function") win.showInactive();
     else win.show();
+    if (this.mode === NATIVE_ONLY_MODE) this.sendState(id);
     return true;
   }
 
@@ -209,6 +212,7 @@ class WidgetWindowManager {
       this.setInteractive(id, false);
       win.hide();
     }
+    if (this.mode === NATIVE_ONLY_MODE) this.sendState(id);
     return true;
   }
 

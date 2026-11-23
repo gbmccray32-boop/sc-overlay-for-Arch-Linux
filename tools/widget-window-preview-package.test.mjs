@@ -172,6 +172,10 @@ assert.match(main, /if \(widgetWindowPreview\?\.enabled\(\)\) overlay.showInacti
 assert.match(main, /Menu\.buildFromTemplate\(\[\s*\{ label: "Quit ArchVerse"[\s\S]*?\{ label: "Infographic Viewer"[^\n]+\n\s*\{ label: "Configuration…"[^\n]+\n\s*\{ label: "First-time setup…"/);
 assert.match(read(preview, "app/server/overlay/widget-window-standalone.html"), /html:not\(\.native-arrange\) \.head \{ display: none;/);
 
+assert.match(main, /action === "resource-ocr-outline" && nativeOnlyWidgetMode\(\) && id === "mining"/);
+assert.match(main, /postConfig\(\{ scanRegion: region, linuxOcrRegions: \{ resourceSignature: region \} \}\)/);
+assert.match(read(preview, "app/server/overlay/widget-window-standalone.html"), /Show \/ hide OCR outline/);
+
 const allowed = new Set([
   "ALPHA23-PROVENANCE.json", "FIELD-TEST.md", "README.md", "app/package-lock.json", "app/package.json",
   "app/electron/main.cjs", "app/electron/rapidocr-worker.cjs", "app/electron/widget-window-manager.cjs", "app/electron/widget-window-log-preload.cjs",

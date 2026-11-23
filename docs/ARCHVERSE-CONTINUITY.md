@@ -212,6 +212,24 @@ active, even on multi-second holds. It does not identify the destination of thos
 clicks. Fullscreen game input remains a separate unresolved issue. Capture, direct
 Gamescope PipeWire, the RapidOCR worker, and the sidecar matched release 12.
 
+### Preview 10 Mining OCR outline
+
+Release 14 moves the standalone settings gear to the bottom right of the card. The
+Resource Scanner gear can show a separate dashed OCR outline, positioned from the
+same capture-display geometry the prior Canvas editor used. Shift+F6 plus held F
+moves or resizes the outline. A completed gesture saves the normalized Resource
+Signature region through the existing config endpoint. Native Mining restores the
+audio autoplay policy previously supplied by the Canvas and mutes the renderer when
+hidden. The capture, Gamescope, RapidOCR and sidecar payloads match release 13.
+
+The release 13 field log showed active OCR and healthy IPC on X11 fallback. The crop
+mostly read Decoy and Noise HUD text. An 8000 read stayed pending distinct-frame
+confirmation; the log does not establish an accepted signature to announce. The
+confirmation gate and catalog remain intact. The next field test is to place the
+outline around the RS readout, capture two confirming frames, and check the displayed
+and announced result. Fullscreen widget input and visible outline alignment on the
+user's exact game layout remain unverified.
+
 ## Candidate 19 multi-window migration foundation — September 28, 2026
 
 Work branch: `agent/candidate19-multi-window-foundation`, based exactly on Candidate 19 commit

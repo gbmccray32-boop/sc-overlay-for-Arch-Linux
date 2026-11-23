@@ -18,8 +18,10 @@ function nativeOnlyWidgetMode() {
 function stopNativeOnlyPointer() {
   nativeOnlyFDown = false;
   stopWidgetWindowPreviewPointerOperation();
-  widgetWindowPreview?.endDrag();
-  widgetWindowPreview?.endResize();
+  const dragId = widgetWindowPreview?.drag?.id;
+  const resizeId = widgetWindowPreview?.resize?.id;
+  if (widgetWindowPreview?.endDrag()) saveResourceOcrOutline(dragId);
+  if (widgetWindowPreview?.endResize()) saveResourceOcrOutline(resizeId);
   widgetWindowPreview?.setNativeInputHeld(false);
 }
 function syncStandaloneNativeWidget(id, on) {
@@ -40,6 +42,49 @@ function syncStandaloneNativeWidget(id, on) {
   }
   widgetWindowPreview.show(id);
   return true;
+}
+const resourceOcrOutlineId = "resourceOcrOutline";
+let resourceOutlineCapture = null;
+
+function toggleResourceOcrOutline() {
+  if (widgetWindowPreview.state(resourceOcrOutlineId)?.requestedVisible) {
+    widgetWindowPreview.hide(resourceOcrOutlineId);
+    resourceOutlineCapture = null;
+    return { message: "OCR outline hidden." };
+  }
+  const info = getOcrCaptureInfo?.();
+  if (!info || ![info.x, info.y, info.width, info.height].every(Number.isFinite)
+      || info.width <= 0 || info.height <= 0) {
+    return { message: "Enable OCR and return to the game until a captured frame is available." };
+  }
+  let cfg;
+  try { cfg = JSON.parse(fs.readFileSync(path.join(CONFIG_DIR, "config.json"), "utf8")); }
+  catch { return { message: "Could not read the saved OCR area." }; }
+  const area = cfg.linuxOcrRegions?.resourceSignature || cfg.scanRegion || { x: 0.33, y: 0.26, w: 0.34, h: 0.225 };
+  const bounds = {
+    x: Math.round(info.x + area.x * info.width), y: Math.round(info.y + area.y * info.height),
+    width: Math.round(area.w * info.width), height: Math.round(area.h * info.height),
+  };
+  resourceOutlineCapture = { x: info.x, y: info.y, width: info.width, height: info.height };
+  if (!widgetWindowPreview.get(resourceOcrOutlineId)) {
+    widgetWindowPreview.create({ id: resourceOcrOutlineId, page: "widget-window-standalone.html", title: "Resource OCR area", bounds });
+  }
+  widgetWindowPreview.show(resourceOcrOutlineId);
+  widgetWindowPreview.setBounds(resourceOcrOutlineId, bounds);
+  return { message: "Outline shown. Press Shift+F6 and hold F to move or resize it." };
+}
+function saveResourceOcrOutline(id) {
+  if (id !== resourceOcrOutlineId || !resourceOutlineCapture) return;
+  const bounds = widgetWindowPreview.bounds(id);
+  if (!bounds) return;
+  const frame = resourceOutlineCapture;
+  const width = Math.min(bounds.width, frame.width);
+  const height = Math.min(bounds.height, frame.height);
+  const left = Math.max(0, Math.min(frame.width - width, bounds.x - frame.x));
+  const top = Math.max(0, Math.min(frame.height - height, bounds.y - frame.y));
+  const region = { x: left / frame.width, y: top / frame.height, w: width / frame.width, h: height / frame.height };
+  widgetWindowPreview.setBounds(id, { x: frame.x + left, y: frame.y + top, width, height });
+  void postConfig({ scanRegion: region, linuxOcrRegions: { resourceSignature: region } });
 }
 function refreshNativeOnlyVisibility() {
   syncStandaloneNativeWidget("blueprint", true);
@@ -92,7 +137,7 @@ function startWidgetWindowPreviewDrag(id, point) {
 }
 function endWidgetWindowPreviewDrag(id) {
   stopWidgetWindowPreviewPointerOperation();
-  widgetWindowPreview.endDrag(id);
+  if (widgetWindowPreview.endDrag(id)) saveResourceOcrOutline(id);
 }
 function startWidgetWindowPreviewResize(id, point) {
   if (!widgetWindowPreview.beginResize(id, point)) return;
@@ -110,7 +155,7 @@ function startWidgetWindowPreviewResize(id, point) {
 }
 function endWidgetWindowPreviewResize(id) {
   stopWidgetWindowPreviewPointerOperation();
-  widgetWindowPreview.endResize(id);
+  if (widgetWindowPreview.endResize(id)) saveResourceOcrOutline(id);
 }
 function nativeWidgetAppearanceState(id) {
   const saved = readWidgets()?.[id] || {};
@@ -153,7 +198,7 @@ function registerWidgetWindowPreviewIpc() {
   if (widgetWindowPreviewIpcReady) return;
   widgetWindowPreviewIpcReady = true;
   const nativeWidgetIdForSender = (event) => {
-    for (const id of [...nativePreviewWidgetIds, ...Object.keys(standaloneNativeWidgets)]) {
+    for (const id of [...nativePreviewWidgetIds, ...Object.keys(standaloneNativeWidgets), resourceOcrOutlineId]) {
       if (event?.sender === widgetWindowPreview?.get(id)?.webContents) return id;
     }
     return null;
@@ -194,6 +239,7 @@ function registerWidgetWindowPreviewIpc() {
   ipcMain.handle("widget-window:menu-action", (event, action) => {
     const id = nativeWidgetIdForSender(event);
     if (!id) return null;
+    if (action === "resource-ocr-outline" && nativeOnlyWidgetMode() && id === "mining") return toggleResourceOcrOutline();
     if (action === "hide" && id === "bindingChart") {
       setBindingChartVisible(false);
       return null;
@@ -495,7 +541,7 @@ export function portWidgetWindowPreviewMain(input) {
   main = mustReplace(
     main,
     "  writeOverlayEnabled(on);",
-    "  writeOverlayEnabled(on);\n  if (nativeOnlyWidgetMode()) {\n    if (!on) { stopNativeOnlyPointer(); setMoveMode(false); }\n    refreshNativeOnlyVisibility();\n    configWin?.webContents.send(\"overlay:enabled-changed\", on);\n    refreshTray();\n    return;\n  }",
+    "  writeOverlayEnabled(on);\n  if (nativeOnlyWidgetMode()) {\n    if (!on) { stopNativeOnlyPointer(); setMoveMode(false); widgetWindowPreview?.hide(resourceOcrOutlineId); resourceOutlineCapture = null; }\n    refreshNativeOnlyVisibility();\n    configWin?.webContents.send(\"overlay:enabled-changed\", on);\n    refreshTray();\n    return;\n  }",
     "native-only master visibility",
   );
   main = mustReplace(
