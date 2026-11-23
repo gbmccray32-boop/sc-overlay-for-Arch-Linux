@@ -133,12 +133,14 @@ class WidgetWindowManager {
       show: false,
       resizable: true,
       movable: true,
-      focusable: false,
+      // XWayland decides focus eligibility when this window first maps. Native-only
+      // utility windows map inactive and click-through, but can later take arrange focus.
+      focusable: this.mode === NATIVE_ONLY_MODE,
       skipTaskbar: true,
       alwaysOnTop: true,
       hasShadow: false,
       fullscreenable: false,
-      type: this.platform === "linux" ? "toolbar" : undefined,
+      type: this.platform === "linux" ? (this.mode === NATIVE_ONLY_MODE ? "utility" : "toolbar") : undefined,
       webPreferences: {
         preload: widget.preloadPath || this.preloadPath,
         contextIsolation: true,
@@ -152,6 +154,14 @@ class WidgetWindowManager {
     win.setIgnoreMouseEvents(true, { forward: true });
     win.setMinimumSize?.(260, 160);
     win.webContents?.setWindowOpenHandler?.(() => ({ action: "deny" }));
+    if (this.mode === NATIVE_ONLY_MODE) {
+      win.webContents?.on?.("before-input-event", (event, input) => {
+        if (this.arrangeMode && win.isFocused() && input.type === "keyDown" && input.key === "Escape") {
+          event.preventDefault();
+          this.onArrangeEscape?.();
+        }
+      });
+    }
     const url = new URL(widget.page, this.baseUrl);
     // The packaged sidecar resolves req.url directly as a file path, including any query string.
     // Keep native-window metadata in the fragment so the request remains /scfeed.html.
@@ -255,6 +265,12 @@ class WidgetWindowManager {
     if (!entry || (this.mode === NATIVE_ONLY_MODE && entry.requestedVisible !== true)) return false;
     if (!this.arrangeMode && (entry.requestedVisible !== true || entry.contentActive !== true)) return false;
     return pointInsideBounds(point, this.bounds(id));
+  }
+
+  arrangeFocusTarget(point) {
+    if (this.mode !== NATIVE_ONLY_MODE || !this.arrangeMode || !this.nativeInputHeld) return null;
+    return [...this.windows.keys()].reverse().find((id) =>
+      this.windows.get(id).interactive && this.containsPoint(id, point)) ?? null;
   }
 
   setContentActive(id, active) {
@@ -444,7 +460,7 @@ class WidgetWindowManager {
       interactive: entry?.interactive === true,
       contentActive: entry?.contentActive === true,
       requestedVisible: entry?.requestedVisible === true,
-      focusPolicy: "focusless-all-modes",
+      focusPolicy: this.mode === NATIVE_ONLY_MODE && this.arrangeMode ? "temporary-arrange-focus" : "focusless-all-modes",
       bounds: this.bounds(id),
     };
   }

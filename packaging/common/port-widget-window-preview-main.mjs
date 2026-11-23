@@ -11,12 +11,20 @@ let widgetWindowPreviewIpcReady = false;
 let widgetWindowPreviewPointerTimer = null;
 let widgetWindowPreviewArrangeToggleAt = 0;
 let nativeOnlyFDown = false;
+let nativeWidgetFocus = null;
+function stopNativeArrangeFocus(reason) {
+  nativeWidgetFocus?.stop(reason);
+}
 const standaloneNativeWidgets = ${JSON.stringify(standaloneWidgets)};
 function nativeOnlyWidgetMode() {
   return process.platform === "linux" && process.env.SC_TRACKER_WIDGET_WINDOWS === "native-only";
 }
 function stopNativeOnlyPointer() {
   nativeOnlyFDown = false;
+  stopNativeArrangeFocus("F released or input reset");
+  releaseNativeWidgetInput();
+}
+function releaseNativeWidgetInput() {
   stopWidgetWindowPreviewPointerOperation();
   const dragId = widgetWindowPreview?.drag?.id;
   const resizeId = widgetWindowPreview?.resize?.id;
@@ -390,6 +398,28 @@ function createWidgetWindowPreview() {
   });
   if (!widgetWindowPreview.enabled()) return false;
   registerWidgetWindowPreviewIpc();
+  if (nativeOnlyWidgetMode()) {
+    widgetWindowPreview.onArrangeEscape = stopNativeOnlyPointer;
+    const { createNativeWidgetFocus } = require("./native-widget-focus.cjs");
+    nativeWidgetFocus = createNativeWidgetFocus({
+      manager: widgetWindowPreview,
+      pointer: () => {
+        try { return screen.getCursorScreenPoint(); } catch { return null; }
+      },
+      capturePrevious: () => {
+        const active = overlayWindows.activeWindowDetails();
+        if (!active?.id || overlayWindows.isOwnOverlayWindow(active)) return false;
+        overlayWindows.captureActiveWindow();
+        return true;
+      },
+      ownsFocus: (win) => {
+        const id = String(win.getMediaSourceId()).match(/^window:(\\d+):/)?.[1];
+        return !!id && overlayWindows.activeWindowDetails()?.id === id;
+      },
+      restorePrevious: () => overlayWindows.restorePreviousWindow(),
+      onLost: releaseNativeWidgetInput,
+    });
+  }
   console.log(nativeOnlyWidgetMode()
     ? "[widget-window] native-only test mode enabled; desktop Canvas disabled"
     : "[widget-window] native-window Preview 10 enabled; Log, Infographic Viewer, and SC Feed migrated; all other widgets remain on the Canvas");
@@ -514,6 +544,7 @@ export function portWidgetWindowPreviewMain(input) {
       if (!overlayEnabled || nativeOnlyFDown || (source === "uiohook" && evdevInteractController?.authoritative)) return;
       nativeOnlyFDown = true;
       widgetWindowPreview?.setNativeInputHeld(true);
+      if (nativeWidgetArrangeActive()) nativeWidgetFocus?.start();
       console.log("[widget-window] F down; native widget rectangles accept input");
       return;
     }
@@ -624,7 +655,10 @@ export function portWidgetWindowPreviewMain(input) {
     main,
     "  moveMode = on;\n  if (LINUX_HARD_CLICK_THROUGH) {",
     `  moveMode = on;
-  if (!moveMode) stopWidgetWindowPreviewPointerOperation();
+  if (!moveMode) {
+    stopNativeArrangeFocus("arrange ended");
+    stopWidgetWindowPreviewPointerOperation();
+  }
   widgetWindowPreview?.setArrangeMode(moveMode);
   if (widgetWindowPreview?.enabled()) {
     if (moveMode) setLinuxDragLock(false, "native-arrange");

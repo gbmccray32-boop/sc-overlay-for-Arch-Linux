@@ -230,6 +230,21 @@ outline around the RS readout, capture two confirming frames, and check the disp
 and announced result. Fullscreen widget input and visible outline alignment on the
 user's exact game layout remain unverified.
 
+### Preview 10 native arrange focus handoff
+
+Release 15 requests focus for a single native widget when F is held over it in
+Shift+F6 arrange mode. Releasing F, pressing Escape, leaving the card or ending
+arrange releases the handoff. The previous window is restored only if the widget
+still owns focus. One focus request per F hold avoids stealing focus back from a
+window the user selected. The log records request, verification, and release.
+
+Temporary XWayland windows on the user's Hyprland session confirmed that toolbar
+and initially non-focusable utility windows rejected the handoff. Mapping a
+focus-capable utility window inactive and click-through allowed focus and restore
+to pass. Automated tests passed for boundary exit, F-up, denied activation, and an
+external focus change. Fullscreen Star Citizen drag remains a field check. The
+normal non-arrange held-F path and capture payloads remain unchanged.
+
 ## Candidate 19 multi-window migration foundation — September 28, 2026
 
 Work branch: `agent/candidate19-multi-window-foundation`, based exactly on Candidate 19 commit

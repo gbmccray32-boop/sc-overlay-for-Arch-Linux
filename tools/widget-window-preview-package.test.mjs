@@ -178,7 +178,7 @@ assert.match(read(preview, "app/server/overlay/widget-window-standalone.html"), 
 
 const allowed = new Set([
   "ALPHA23-PROVENANCE.json", "FIELD-TEST.md", "README.md", "app/package-lock.json", "app/package.json",
-  "app/electron/main.cjs", "app/electron/rapidocr-worker.cjs", "app/electron/widget-window-manager.cjs", "app/electron/widget-window-log-preload.cjs",
+  "app/electron/main.cjs", "app/electron/native-widget-focus.cjs", "app/electron/rapidocr-worker.cjs", "app/electron/widget-window-manager.cjs", "app/electron/widget-window-log-preload.cjs",
   "app/electron/widget-window-bindingchart-preload.cjs", "app/server/overlay/logview.html", "app/server/overlay/bindingwidget.html",
   "app/electron/widget-window-scfeed-preload.cjs", "app/server/overlay/scfeed.html", "app/server/overlay/canvas.js",
   "app/server/overlay/widget-window-standalone.html", "bin/sc-blueprint-tracker-window-preview", "SHA256SUMS",
