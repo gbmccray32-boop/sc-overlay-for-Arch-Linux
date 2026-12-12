@@ -85,10 +85,10 @@ const waitFor = async (predicate, label) => {
   await waitFor(() => appearance.text === 1.1, "native Log text-size persistence");
   await win.webContents.executeJavaScript(`(() => {
     const input = document.querySelector('[data-native-range="dim"]');
-    input.value = "65";
+    input.value = "95";
     input.dispatchEvent(new Event("change", { bubbles: true }));
   })()`);
-  await waitFor(() => appearance.dim === 0.65, "native Log fade persistence");
+  await waitFor(() => appearance.dim === 0.05, "native Log fade persistence");
   await win.webContents.executeJavaScript("document.querySelector('[data-native-action=\"overlay-menu\"]').click()");
   await waitFor(() => menuActions.includes("overlay-menu"), "native Overlay App menu action");
   await win.webContents.executeJavaScript("document.getElementById('panel').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))");
@@ -106,14 +106,15 @@ const waitFor = async (predicate, label) => {
     await win.webContents.executeJavaScript("getComputedStyle(document.querySelector('.archverse-native-resize-handle')).display"),
     "block",
   );
+  const initial = manager.bounds("logView");
   assert.equal(manager.beginDrag("logView", { x: 30, y: 30 }), true);
   assert.equal(manager.dragTo("logView", { x: 60, y: 70 }), true);
   assert.equal(manager.endDrag("logView"), true);
   await win.webContents.executeJavaScript("window.archverseNativeWidget.resize('start', 100, 100)");
   await win.webContents.executeJavaScript("window.archverseNativeWidget.resize('move', 220, 180)");
-  await waitFor(() => manager.bounds("logView").width === 640, "native Log resize IPC");
+  await waitFor(() => manager.bounds("logView").width === initial.width + 120, "native Log resize IPC");
   await win.webContents.executeJavaScript("window.archverseNativeWidget.resize('end', 220, 180)");
-  assert.deepEqual(manager.bounds("logView"), { x: 50, y: 60, width: 640, height: 500 });
+  assert.deepEqual(manager.bounds("logView"), { x: initial.x + 30, y: initial.y + 40, width: initial.width + 120, height: initial.height + 80 });
   manager.setArrangeMode(false);
   await waitFor(
     async () => await win.webContents.executeJavaScript("getComputedStyle(document.querySelector('.archverse-native-resize-handle')).display") === "none",
@@ -123,7 +124,7 @@ const waitFor = async (predicate, label) => {
 
   manager.hide("logView");
   assert.equal(manager.state("logView").requestedVisible, false);
-  assert.equal(manager.updateHeldPointer({ x: 40, y: 40 }, true), null, "hidden Log must not own held F");
+  assert.equal(manager.updateHeldPointer({ x: initial.x + 35, y: initial.y + 45 }, true), null, "hidden Log must not own held F");
   manager.updateHeldPointer(null, false);
   manager.closeAll();
   console.log("native Log Electron smoke test: passed");

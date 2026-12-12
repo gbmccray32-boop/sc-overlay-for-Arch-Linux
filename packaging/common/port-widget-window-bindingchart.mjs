@@ -12,6 +12,7 @@ const nativeWindowScript = `
     const api = window.archverseNativeWidget;
     if (!api) return;
     const head = document.querySelector(".head");
+    const card = document.getElementById("panel");
     let arrange = false;
     let dragPointer = null;
     let resizePointer = null;
@@ -23,21 +24,35 @@ const nativeWindowScript = `
 
 ${nativeWidgetChromeScript({ title: "Infographic Viewer" })}
 
+    const hideButton = document.createElement("button");
+    hideButton.type = "button";
+    hideButton.className = "hbtn";
+    hideButton.textContent = "Hide";
+    hideButton.title = "Hide Infographic Viewer";
+    hideButton.addEventListener("click", (event) => {
+      event.stopPropagation();
+      void api.menuAction("hide");
+    });
+    head?.appendChild(hideButton);
+
     api.onState((state) => {
+      nativeAppearanceInteractive = state?.interactive === true;
+      applyNativeTheme(state?.theme);
+      applyNativeAppearance();
       arrange = state?.arrangeMode === true;
       document.documentElement.classList.toggle("native-arrange", arrange);
       if (!arrange && state?.interactive !== true) nativeMenu.classList.remove("open");
     });
     api.onReload?.(() => window.__bindingReload?.());
 
-    head?.addEventListener("pointerdown", (event) => {
-      if (!arrange || event.button !== 0 || event.target?.closest?.("button, input")) return;
+    card?.addEventListener("pointerdown", (event) => {
+      if (!arrange || event.button !== 0 || event.target?.closest?.("button, input, select, textarea, a, label, [contenteditable]")) return;
       dragPointer = event.pointerId;
-      try { head.setPointerCapture(event.pointerId); } catch {}
+      try { card.setPointerCapture(event.pointerId); } catch {}
       api.drag("start", event.screenX, event.screenY);
       event.preventDefault();
     });
-    head?.addEventListener("pointermove", (event) => {
+    card?.addEventListener("pointermove", (event) => {
       if (event.pointerId === dragPointer) api.drag("move", event.screenX, event.screenY);
     });
     const endDrag = (event) => {
@@ -45,8 +60,9 @@ ${nativeWidgetChromeScript({ title: "Infographic Viewer" })}
       api.drag("end", event.screenX, event.screenY);
       dragPointer = null;
     };
-    head?.addEventListener("pointerup", endDrag);
-    head?.addEventListener("pointercancel", endDrag);
+    card?.addEventListener("pointerup", endDrag);
+    card?.addEventListener("pointercancel", endDrag);
+    card?.addEventListener("lostpointercapture", endDrag);
     resizeHandle.addEventListener("pointerdown", (event) => {
       if (!arrange || event.button !== 0) return;
       resizePointer = event.pointerId;
@@ -74,7 +90,7 @@ export function portNativeBindingChartWindow(input) {
   html = mustReplace(
     html,
     "  body.embedded { overflow: visible; background: transparent; }\n  body.embedded #panel { width: 100%; height: 100%; margin: 0; }",
-    "  body.embedded, body.native-window { overflow: visible; background: transparent; }\n  body.embedded #panel, body.native-window #panel { width: 100%; height: 100%; margin: 0; }\n  body.native-window .head { font-size: calc(10px * var(--native-widget-text-scale, 1)); }\n  html.native-arrange .head { cursor: move; background: rgba(var(--accent-rgb), 0.18); touch-action: none; }\n  .archverse-native-resize-handle { display: none; }\n  html.native-arrange body.native-window .archverse-native-resize-handle { display: block; position: fixed; right: 0; bottom: 0; width: 28px; height: 28px; z-index: 2147483647; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 0 42%, rgba(var(--accent-rgb), 0.92) 43% 53%, transparent 54% 62%, rgba(var(--accent-rgb), 0.92) 63% 73%, transparent 74%); }\n" + nativeWidgetChromeStyle,
+    "  body.embedded, body.native-window { overflow: visible; background: transparent; }\n  body.embedded #panel, body.native-window #panel { width: 100%; height: 100%; margin: 0; }\n  body.native-window .head { font-size: calc(10px * var(--native-widget-text-scale, 1)); }\n  html.native-arrange #panel { cursor: move; touch-action: none; user-select: none; }\n  .archverse-native-resize-handle { display: none; }\n  html.native-arrange body.native-window .archverse-native-resize-handle { display: block; position: fixed; right: 0; bottom: 0; width: 28px; height: 28px; z-index: 2147483647; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 0 42%, rgba(var(--accent-rgb), 0.92) 43% 53%, transparent 54% 62%, rgba(var(--accent-rgb), 0.92) 63% 73%, transparent 74%); }\n" + nativeWidgetChromeStyle,
     "Infographic Viewer native window style",
   );
   html = mustReplace(

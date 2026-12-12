@@ -74,7 +74,17 @@ const win = manager.create({
   bounds: { x: 480.4, y: 560.6, width: 340, height: 140 },
   preloadPath: path.join("/opt", "archverse", "electron", "scfeed-preload.cjs"),
 });
+const beforeTheme = win.calls.length;
+manager.setTheme("gatac");
+assert.equal(win.calls.at(-1)[2].theme, "gatac");
+manager.setTheme("gatac");
+assert.equal(win.calls.length, beforeTheme + 1, "unchanged themes must not resend widget state");
+manager.setTheme("mobiglas");
+assert.equal(win.calls.at(-1)[2].theme, "mobiglas");
 assert.equal(win.options.title, "ArchVerse Widget [scFeed]");
+let pageTitleUpdatePrevented = false;
+win.emit("page-title-updated", { preventDefault() { pageTitleUpdatePrevented = true; } }, "SC Feed");
+assert.equal(pageTitleUpdatePrevented, true, "page titles cannot overwrite the native rule identity");
 assert.equal(win.options.type, "toolbar");
 assert.equal(win.options.alwaysOnTop, true);
 assert.equal(win.options.skipTaskbar, true);
@@ -118,6 +128,11 @@ assert.equal(manager.state("scFeed").focusPolicy, "focusless-all-modes");
 assert.equal(manager.updateHeldPointer({ x: 2000, y: 2000 }, true), "scFeed", "a detected native window stays latched until F-up");
 assert.equal(manager.heldInteractionId(), "scFeed");
 assert.equal(manager.state("scFeed").interactive, true);
+assert.equal(manager.hide("scFeed"), true);
+assert.equal(manager.heldInteractionId(), null);
+assert.equal(manager.updateHeldPointer({ x: -20, y: 11 }, true), null, "hiding a latched widget immediately restores click-through");
+assert.equal(manager.state("scFeed").interactive, false);
+assert.equal(manager.show("scFeed"), true);
 manager.updateHeldPointer(null, false);
 assert.equal(manager.heldInteractionId(), null);
 manager.setArrangeMode(true);
@@ -180,4 +195,51 @@ manager.closeAll();
 assert.equal(win.destroyed, true);
 assert.equal(manager.get("scFeed"), null);
 
+const nativeOnly = new WidgetWindowManager({ ...common, env: { SC_TRACKER_WIDGET_WINDOWS: "native-only" } });
+const tracker = nativeOnly.create({ id: "blueprint", page: "widget-window-standalone.html", bounds: { x: 50, y: 100, width: 420, height: 640 } });
+const viewer = nativeOnly.create({ id: "bindingChart", page: "bindingwidget.html", bounds: { x: 500, y: 100, width: 420, height: 640 } });
+nativeOnly.show("blueprint");
+nativeOnly.show("bindingChart");
+for (const arrange of [false, true]) {
+  nativeOnly.setArrangeMode(arrange);
+  assert.equal(nativeOnly.state("blueprint").interactive, false, "arrange alone cannot grant input");
+  nativeOnly.setNativeInputHeld(true);
+  assert.equal(nativeOnly.state("blueprint").interactive, true);
+  assert.equal(nativeOnly.state("bindingChart").interactive, true);
+  nativeOnly.updateHeldPointer({ x: 4000, y: 3000 }, true);
+  assert.equal(nativeOnly.state("blueprint").interactive, true, "global cursor samples cannot toggle native input");
+  nativeOnly.setNativeInputHeld(false);
+  assert.equal(nativeOnly.state("blueprint").interactive, false);
+  assert.equal(nativeOnly.state("bindingChart").interactive, false);
+}
+nativeOnly.setArrangeMode(true);
+nativeOnly.setNativeInputHeld(true);
+assert.equal(nativeOnly.beginDrag("blueprint", { x: 100, y: 150 }), true);
+assert.equal(nativeOnly.dragTo("blueprint", { x: 1400, y: 160 }), true);
+assert.deepEqual(nativeOnly.bounds("blueprint"), { x: 1350, y: 110, width: 420, height: 640 });
+assert.equal(nativeOnly.endDrag("blueprint"), true);
+nativeOnly.hide("blueprint");
+assert.equal(nativeOnly.state("blueprint").interactive, false, "hidden windows cannot accept input");
+assert.equal(tracker.calls.some((call) => call[0] === "focus"), false);
+assert.equal(viewer.calls.some((call) => call[0] === "focus"), false);
+nativeOnly.closeAll();
+
 console.log("widget-window foundation test: passed");
+
+{
+  const first = { id: 1, label: "DP-1", bounds: { x: 0, y: 0, width: 1920, height: 1080 } };
+  const second = { id: 2, label: "DP-2", bounds: { x: 1920, y: 0, width: 2560, height: 1440 } };
+  const screen = { getAllDisplays: () => [first, second], getDisplayMatching: () => first };
+  first.workArea = first.bounds;
+  const layout = new WidgetWindowManager({
+    ...common, screen, env: { SC_TRACKER_WIDGET_WINDOWS: "native-only" },
+  });
+  const saved = { x: 2200, y: 80, width: 400, height: 250 };
+  assert.deepEqual(layout.restoreBounds(saved), saved, "legacy coordinates on a second display survive");
+  assert.deepEqual(layout.restoreBounds({
+    ...saved, x: 4800, display: { id: 2, label: "DP-2", x: 280, y: 80 },
+  }), saved, "the card follows its original display when its desktop origin changes");
+  assert.deepEqual(layout.restoreBounds({
+    ...saved, x: 7000, display: { id: 9, label: "Disconnected", x: 280, y: 80 },
+  }), { ...saved, x: 0, y: 0 }, "a disconnected display falls back to a visible position");
+}

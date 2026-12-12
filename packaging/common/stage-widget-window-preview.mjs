@@ -4,6 +4,8 @@ import { createHash } from "node:crypto";
 import { portWidgetWindowPreviewMain } from "./port-widget-window-preview-main.mjs";
 import { portNativeLogWindow } from "./port-widget-window-log.mjs";
 import { portNativeBindingChartWindow } from "./port-widget-window-bindingchart.mjs";
+import { portNativeScFeedWindow } from "./port-widget-window-scfeed.mjs";
+import { standaloneWidgetPage } from "./widget-window-standalone.mjs";
 import { portRapidOcrWorkerShutdown } from "./port-rapidocr-worker-shutdown.mjs";
 
 const [baseArg, outArg] = process.argv.slice(2);
@@ -34,13 +36,35 @@ fs.writeFileSync(
   path.join(out, "app/server/overlay/bindingwidget.html"),
   portNativeBindingChartWindow(read("app/server/overlay/bindingwidget.html")),
 );
-for (const file of ["widget-window-manager.cjs", "widget-window-log-preload.cjs", "widget-window-bindingchart-preload.cjs"]) {
+fs.writeFileSync(
+  path.join(out, "app/server/overlay/scfeed.html"),
+  portNativeScFeedWindow(read("app/server/overlay/scfeed.html")),
+);
+// Keep the verified Star Citizen display through anonymous Wayland foreground reports.
+const capturePath = "app/electron/capture.cjs";
+const capture = read(capturePath);
+const captureGeometry = "gameForeground ? fg.rect : lastGameRect";
+if (capture.split(captureGeometry).length !== 3) throw new Error("Expected capture and location geometry selectors");
+const previewCapture = capture.replaceAll(captureGeometry,
+  "gameForeground && fg.rect ? fg.rect : lastGameRect");
+fs.writeFileSync(path.join(out, capturePath), previewCapture);
+const standalonePath = "app/server/overlay/widget-window-standalone.html";
+fs.writeFileSync(path.join(out, standalonePath), standaloneWidgetPage());
+const canvasPath = "app/server/overlay/canvas.js";
+const canvas = read(canvasPath);
+const launchPatchNotes = "    showWhatsNew(false); // auto-show on launch";
+if (canvas.split(launchPatchNotes).length !== 2) throw new Error("Current Canvas patch-notes launch hook required");
+fs.writeFileSync(path.join(out, canvasPath), canvas.replace(launchPatchNotes, `    if (!new URLSearchParams(location.hash.slice(1)).has("nativeWidgetPreview")) showWhatsNew(false);`));
+for (const file of ["archverse-hyprland-setup.cjs", "native-widget-focus.cjs", "widget-window-scfeed-preload.cjs", "widget-window-manager.cjs", "widget-window-log-preload.cjs", "widget-window-bindingchart-preload.cjs"]) {
   fs.copyFileSync(path.join(root, "electron", file), path.join(out, "app/electron", file));
 }
 fs.copyFileSync(path.join(root, "packaging/common/sc-blueprint-tracker-window-preview"), path.join(out, "bin/sc-blueprint-tracker-window-preview"));
 fs.chmodSync(path.join(out, "bin/sc-blueprint-tracker-window-preview"), 0o755);
 
-const version = "0.1.47-r31.alpha23.candidate19.windowpreview9";
+fs.copyFileSync(path.join(root, "packaging/common/sc-blueprint-tracker-preview-electron"), path.join(out, "bin/sc-blueprint-tracker-preview-electron"));
+fs.chmodSync(path.join(out, "bin/sc-blueprint-tracker-preview-electron"), 0o755);
+
+const version = "0.1.47-r31.alpha23.candidate19.windowpreview10";
 for (const file of ["app/package.json", "app/package-lock.json"]) {
   const data = JSON.parse(read(file));
   data.version = version;
@@ -57,20 +81,31 @@ if (provenance.protectedFiles?.["app/electron/rapidocr-worker.cjs"]) {
   provenance.protectedFiles["app/electron/rapidocr-worker.cjs"] = hash(path.join(out, "app/electron/rapidocr-worker.cjs"));
 }
 provenance.widgetWindowPreview = {
-  productionWidgetsMigrated: 2,
-  migratedWidgets: ["logView", "bindingChart"],
+  productionWidgetsMigrated: 3,
+  migratedWidgets: ["logView", "bindingChart", "scFeed"],
   activation: "bin/sc-blueprint-tracker-window-preview",
   base: "Candidate 19",
 };
+if (provenance.protectedFiles?.[capturePath]) {
+  provenance.protectedFiles[capturePath] = hash(path.join(out, capturePath));
+}
 provenance.widgetWindowPreviewChangedFiles = [
+  capturePath,
   "app/electron/main.cjs",
   "app/electron/rapidocr-worker.cjs",
   "app/electron/widget-window-manager.cjs",
+  "app/electron/archverse-hyprland-setup.cjs",
+  "app/electron/native-widget-focus.cjs",
   "app/electron/widget-window-log-preload.cjs",
   "app/electron/widget-window-bindingchart-preload.cjs",
+  "app/electron/widget-window-scfeed-preload.cjs",
   "app/server/overlay/logview.html",
   "app/server/overlay/bindingwidget.html",
+  "app/server/overlay/scfeed.html",
+  canvasPath,
+  standalonePath,
   "bin/sc-blueprint-tracker-window-preview",
+  "bin/sc-blueprint-tracker-preview-electron",
   "app/package.json",
   "app/package-lock.json",
   "ALPHA23-PROVENANCE.json",
@@ -78,7 +113,7 @@ provenance.widgetWindowPreviewChangedFiles = [
   "README.md",
 ];
 fs.writeFileSync(path.join(out, "ALPHA23-PROVENANCE.json"), `${JSON.stringify(provenance, null, 2)}\n`);
-fs.writeFileSync(path.join(out, "FIELD-TEST.md"), `# Candidate 19 native-window preview 9\n\nThis milestone keeps the field-proven native Log window and migrates only Infographic Viewer as the second production native window. Run \`./bin/sc-blueprint-tracker-window-preview\`. Every other production widget remains on the proven Candidate 19 Canvas.\n\n1. Enable Infographic Viewer from the taskbar Widgets menu. Confirm one native viewer appears and its old Canvas copy remains hidden.\n2. Hold F over the viewer. Test Fit, 1:1, reload, scrolling, and its gear menu. Release F and confirm Star Citizen immediately owns input again.\n3. Use Change… to select a PNG. Confirm the chosen image loads and remains after hiding and reopening the viewer.\n4. Change Text size and fade values. Confirm the viewer and Log keep separate appearance values.\n5. Select Arrange widget windows. Drag and resize both Log and Infographic Viewer, then leave arrange mode. Confirm both return to hard click-through.\n6. Restart the preview launcher. Confirm both windows retain their independent positions, sizes, and appearance.\n7. Hide Infographic Viewer. Hold F over its former position and confirm the hidden window cannot intercept input.\n8. Close the preview and run \`./bin/sc-blueprint-tracker\`. Confirm the ordinary Candidate 19 Canvas mode remains unchanged.\n\nDo not test Log filter typing; native keyboard focus remains a separate gate. The preview launcher writes \`~/.config/sc-blueprint-tracker/electron.log\`. Preserve that complete log. Capture, OCR, Mining, Hauling, Refinery, Gamescope, and per-widget hotkeys are unchanged.\n`);
+fs.copyFileSync(path.join(root, "docs/ARCHVERSE-PREVIEW10-FIELD-TEST.md"), path.join(out, "FIELD-TEST.md"));
 fs.copyFileSync(path.join(out, "FIELD-TEST.md"), path.join(out, "README.md"));
 fs.unlinkSync(path.join(out, "SHA256SUMS"));
 console.log(`Staged ${version}`);

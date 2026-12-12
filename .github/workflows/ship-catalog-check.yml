@@ -1,0 +1,25 @@
+name: Check LIVE hauling ship catalog
+on:
+  schedule:
+    - cron: '23 16 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node tools/check-ship-catalog.mjs "${RUNNER_TEMP}/ship-catalog-review"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ship-catalog-review
+          path: ${{ runner.temp }}/ship-catalog-review/
+          if-no-files-found: error
+          retention-days: 14

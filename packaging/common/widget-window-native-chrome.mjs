@@ -21,7 +21,7 @@ export const nativeWidgetChromeStyle = `
 
 // Shared renderer chrome for every migrated widget. The preload remains the security boundary:
 // this component can request only validated appearance changes and named application actions.
-export function nativeWidgetChromeScript({ title }) {
+export function nativeWidgetChromeScript({ title, panelId = "panel", iframeId = null }) {
   return `
     const nativeMenuButton = document.createElement("button");
     nativeMenuButton.type = "button";
@@ -33,7 +33,7 @@ export function nativeWidgetChromeScript({ title }) {
     nativeMenu.className = "archverse-native-menu";
     nativeMenu.innerHTML = '<div class="archverse-native-menu-section">This widget</div>'
       + '<div class="archverse-native-menu-row"><span>Text size</span><button type="button" class="hbtn" data-native-text="-0.1">A−</button><button type="button" class="hbtn" data-native-text="0.1">A+</button><span class="archverse-native-menu-value" data-native-value="text"></span></div>'
-      + '<label class="archverse-native-menu-row"><span>Panel fade</span><input type="range" min="20" max="100" step="5" data-native-range="dim"><span class="archverse-native-menu-value" data-native-value="dim"></span></label>'
+      + '<label class="archverse-native-menu-row"><span>Background fade</span><input type="range" min="0" max="95" step="5" data-native-range="dim"><span class="archverse-native-menu-value" data-native-value="dim"></span></label>'
       + '<label class="archverse-native-menu-row"><span>Text fade</span><input type="range" min="20" max="100" step="5" data-native-range="dimText"><span class="archverse-native-menu-value" data-native-value="dimText"></span></label>'
       + '<label class="archverse-native-menu-row"><span>Full on hover</span><input type="checkbox" data-native-check="hoverFull"></label>'
       + '<button type="button" class="archverse-native-menu-action" data-native-action="reset">↺ Reset position, size, and appearance</button>'
@@ -44,23 +44,33 @@ export function nativeWidgetChromeScript({ title }) {
     head?.appendChild(nativeMenuButton);
     document.body.appendChild(nativeMenu);
 
+${iframeId ? `    const nativeAppearanceFrame = document.getElementById(${JSON.stringify(iframeId)});\n` : ""}    let nativeAppearanceInteractive = true;
     let nativeAppearance = { text: 1, dim: 1, dimText: 1, hoverFull: true };
     const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || 0));
     const nativeFadeLabel = (value) => value >= 1 ? "Off" : Math.round(value * 100) + "%";
     const applyNativeAppearance = (next) => {
       if (next && typeof next === "object") nativeAppearance = { ...nativeAppearance, ...next };
       const text = clamp(nativeAppearance.text, 0.7, 2);
-      const panel = clamp(nativeAppearance.dim, 0.2, 1);
+      const panel = clamp(nativeAppearance.dim, 0.05, 1);
       const words = clamp(nativeAppearance.dimText, 0.2, 1);
-      const hovered = nativeAppearance.hoverFull !== false && document.querySelector("#panel:hover");
+      const hovered = nativeAppearanceInteractive && !nativeMenu.classList.contains("open") && nativeAppearance.hoverFull !== false && document.querySelector(${JSON.stringify("#" + panelId + ":hover")});
       document.documentElement.style.setProperty("--native-widget-text-scale", String(text));
       document.documentElement.style.setProperty("--wsurf", String(hovered ? 1 : panel));
       document.documentElement.style.setProperty("--wtext", String(hovered ? 1 : words));
-      nativeMenu.querySelector('[data-native-value="text"]').textContent = Math.round(text * 100) + "%";
+${iframeId ? `      try {
+        const style = nativeAppearanceFrame?.contentDocument?.documentElement.style;
+        if (style) {
+          style.setProperty("--native-widget-surface", String(hovered ? 1 : panel));
+          style.setProperty("--wsurf", String(hovered ? 1 : panel));
+          style.setProperty("--wtext", String(hovered ? 1 : words));
+        }
+      } catch { /* embedded page is unavailable or has left the local sidecar */ }\n` : ""}      nativeMenu.querySelector('[data-native-value="text"]').textContent = Math.round(text * 100) + "%";
       for (const key of ["dim", "dimText"]) {
-        const value = key === "dim" ? panel : words;
-        nativeMenu.querySelector('[data-native-range="' + key + '"]').value = String(Math.round(value * 100));
-        nativeMenu.querySelector('[data-native-value="' + key + '"]').textContent = nativeFadeLabel(value);
+        const background = key === "dim";
+        const value = background ? Math.round((1 - panel) * 100) : Math.round(words * 100);
+        nativeMenu.querySelector('[data-native-range="' + key + '"]').value = String(value);
+        nativeMenu.querySelector('[data-native-value="' + key + '"]').textContent = background
+          ? value + "%" : nativeFadeLabel(words);
       }
       nativeMenu.querySelector('[data-native-check="hoverFull"]').checked = nativeAppearance.hoverFull !== false;
     };
@@ -68,24 +78,29 @@ export function nativeWidgetChromeScript({ title }) {
       const next = await api.updateAppearance(patch);
       applyNativeAppearance(next || patch);
     };
-    nativeMenuButton.addEventListener("click", async (event) => {
+    nativeMenuButton.addEventListener("click", (event) => {
       event.stopPropagation();
       const open = !nativeMenu.classList.contains("open");
       nativeMenu.classList.toggle("open", open);
-      if (open) applyNativeAppearance(await api.menuState());
+      applyNativeAppearance();
     });
     nativeMenu.addEventListener("pointerdown", (event) => event.stopPropagation());
     nativeMenu.addEventListener("click", (event) => event.stopPropagation());
     document.addEventListener("pointerdown", (event) => {
       if (!nativeMenu.classList.contains("open") || event.target.closest?.(".archverse-native-menu, .archverse-native-menu-button")) return;
       nativeMenu.classList.remove("open");
+      applyNativeAppearance();
     });
     nativeMenu.querySelectorAll("[data-native-text]").forEach((button) => button.addEventListener("click", () => {
       saveNativeAppearance({ text: clamp(nativeAppearance.text + Number(button.dataset.nativeText), 0.7, 2) });
     }));
-    nativeMenu.querySelectorAll("[data-native-range]").forEach((input) => input.addEventListener("change", () => {
-      saveNativeAppearance({ [input.dataset.nativeRange]: clamp(Number(input.value) / 100, 0.2, 1) });
-    }));
+    nativeMenu.querySelectorAll("[data-native-range]").forEach((input) => {
+      const patch = () => input.dataset.nativeRange === "dim"
+        ? { dim: (100 - clamp(Number(input.value), 0, 95)) / 100 }
+        : { dimText: clamp(Number(input.value) / 100, 0.2, 1) };
+      input.addEventListener("input", () => applyNativeAppearance(patch()));
+      input.addEventListener("change", () => saveNativeAppearance(patch()));
+    });
     nativeMenu.querySelector("[data-native-check]").addEventListener("change", (event) => {
       saveNativeAppearance({ hoverFull: event.currentTarget.checked });
     });
@@ -95,9 +110,18 @@ export function nativeWidgetChromeScript({ title }) {
       if (action === "reset") applyNativeAppearance(next);
       if (action !== "arrange") nativeMenu.classList.remove("open");
     }));
-    document.getElementById("panel")?.addEventListener("mouseenter", () => applyNativeAppearance());
-    document.getElementById("panel")?.addEventListener("mouseleave", () => applyNativeAppearance());
-    api.onMenuState?.(applyNativeAppearance);
+    document.getElementById(${JSON.stringify(panelId)})?.addEventListener("mouseenter", () => applyNativeAppearance());
+    document.getElementById(${JSON.stringify(panelId)})?.addEventListener("mouseleave", () => applyNativeAppearance());
+${iframeId ? `    nativeAppearanceFrame?.addEventListener("load", () => applyNativeAppearance());\n` : ""}    const applyNativeTheme = (theme) => {
+      if (typeof theme !== "string") return;
+      document.documentElement.dataset.theme = theme;
+${iframeId ? `      try {
+        const root = nativeAppearanceFrame?.contentDocument?.documentElement;
+        if (root) root.dataset.theme = theme;
+      } catch { /* embedded page is unavailable */ }
+` : ""}    };
+${iframeId ? `    nativeAppearanceFrame?.addEventListener("load", () => applyNativeTheme(document.documentElement.dataset.theme));
+` : ""}    api.onMenuState?.(applyNativeAppearance);
     api.menuState().then(applyNativeAppearance);
   `;
 }

@@ -3,6 +3,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("archverseNativeWidget", {
+  fitCard: (height) => ipcRenderer.send("widget-window:fit-card", Number(height)),
   ready: () => ipcRenderer.send("widget-window:ready"),
   // Preview 7 deliberately keeps the Log window focusless. Its read-only controls are testable;
   // filter typing remains a separate migration gate instead of silently stealing game focus.

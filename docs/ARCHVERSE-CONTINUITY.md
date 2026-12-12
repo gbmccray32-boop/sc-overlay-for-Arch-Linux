@@ -12,6 +12,539 @@ baseline, current target, field result, open problem, or next step changes.
 
 Do not convert one label into another without new evidence.
 
+## Hauling ship catalog update check
+
+`.github/workflows/ship-catalog-check.yml` runs daily once deployed on the default
+branch, and can also be dispatched manually. It compares the LIVE build reported
+by RSI Status with the original developer's ship catalog at a pinned GitHub
+commit, validates the cargo grids, and uploads a diff report. A matching newer
+catalog is staged for review, with its source and SHA-256. The workflow has
+read-only repository permissions.
+
+**Live check:** RSI reports `4.10.3-live.13165946`. Upstream commit
+`fe0ebc3670db78cc2c9f3239d5bbedae7d040758` provides a valid
+`4.10.2-LIVE.12913470` catalog, so the check reported waiting for LIVE data
+and staged no catalog. Fixture checks confirmed version gating, validation of
+the 155 bundled ships, and rejection of an invalid cargo capacity.
+
+**Next:** Deploy the scheduled check, then review the first matching candidate
+and test representative Stow fits before enabling an approved catalog feed.
+Release 21 remains the Omarchy baseline.
+
+## Preview 10 Release 29 — Stable overlay card identities
+
+Based on the SHA-256-verified Release 28 package. Live Hyprland inspection
+showed Chat mapping as `ArchVerse Widget [chat]`, while five other cards
+mapped as `ArchVerse Widget` and SC Feed mapped as `SC Feed`. The document
+title could replace the stable BrowserWindow title before the first map.
+
+The local Hyprland rule and the packaged setup helper match both stable card
+identities and the known legacy card titles within the ArchVerse class. The
+widget manager preserves the native title before and after page loads while
+leaving document titles intact. Setup and Configuration remain normal windows
+with their window controls.
+
+**Desktop verified:** Hyprland reloaded without errors. All seven live card
+identities matched and their title-control areas showed no compositor buttons.
+The existing app session stayed open.
+
+**Automated verified:** Widget foundation and focus handoff tests passed. The
+real Electron fixture verified the native title survived document-title
+changes and checked click-through, dragging, resizing, and saving layout.
+
+**Packaged verified:** Release 29 contains the updated manager and setup
+helper, and the payload and package checksums passed. The Release 29 package
+was not installed over the live app. Next: field-test Release 29 in game.
+
+## Preview 10 Release 28 — Hyprland choice in First-time setup
+
+Based on the checksum-verified Release 27 payload. The existing setup wizard
+offers to hide title bars on ArchVerse cards in Hyprland, including Omarchy.
+The package helper checks for a supported user config and skips the prompt if
+the rule already exists. Keeping title bars leaves the config untouched.
+Accepting adds the card-only rule and backs up the prior config. Lua configs
+also disable Hyprbars on matching card windows when that plugin is loaded.
+
+**Automated verified:** Five isolated wizard/helper checks passed for accept,
+decline, existing rule, non-Hyprland, and both tested Hyprlang syntaxes (the
+existing rule was verified by reopening setup after acceptance). The generated
+Lua passed `luac -p`, and the generated Electron main passed `node --check`.
+
+**Packaged verified:** Release 28 contains both the wizard module and its
+internal helper. The payload manifest and final package SHA-256 passed.
+Interactive verification of the packaged wizard on a fresh Hyprland login
+remains pending.
+
+## Preview 10 Release 27 — Omarchy card title bars
+
+Based on the checksum-verified Release 26 payload. A fresh package install
+on a system with Omarchy’s Hyprland title bar plugin prints the opt-in
+`archverse-setup-omarchy` command. The command backs up the desktop user's
+Hyprland Lua config and adds a rule specific to the ArchVerse card window
+class and initial title.
+
+**Automated verified:** Hyprland reloaded with no configuration errors.
+Two XWayland fixtures using the actual ArchVerse window class showed that the
+card had no title bar while a regular window retained one. Two setup runs on
+a disposable config added one rule and preserved a copy of the original.
+
+**Packaged verified:** The internal Release 27 Arch package passed SHA-256
+verification. The package contains the executable helper and fresh-install
+message. The actual ArchVerse card display during Star Citizen gameplay
+remains unverified. The local Hyprland rule is already applied.
+
+## Preview 10 Release 26 — Intentional quit recovery
+
+Based on the verified Release 25 package and local branch
+`agent/candidate19-preview10-omarchy` at `1bbbf326431bd4d32423e14e8fc617c693276481`.
+Release 25 crashed with SIGTRAP while shutting down after Electron lost its
+GPU and network helpers. The launcher treated exit 133 as a runtime failure and
+started a software Safe Mode instance. The core was truncated.
+
+Release 26 writes a per-launch marker before intentional quit. A marked
+nonzero exit ends the launcher. Unmarked failures retain the existing Safe
+Mode retry. Tests through the packaged launcher simulated both outcomes for
+exit 133 and passed. The capture payload is identical to Release 25.
+The Arch package is in `Preview 10 Intentional Quit Recovery`. Next: verify
+the tray quit with active OCR on Omarchy.
+
+## Preview 10 Release 25 — Explicit OCR calibration
+
+Built from verified Release 24 on `agent/candidate19-preview10-omarchy` at
+`1bbbf326431bd4d32423e14e8fc617c693276481` plus local changes.
+Release 24 field logs showed Resource OCR auto-saves when dragging the outline.
+The final saved crop covered over half the screen in both dimensions. The log
+reported a 2150×1301 acquisition crop, empty results, and approximately 1.1 seconds
+per OCR read through the Electron display fallback. The previously used tighter
+resource crop was restored in the live profile after backing up config.json.
+The saved refinery region was preserved.
+
+Release 25 requires explicit apply for either OCR outline and rejects outlines
+outside the captured display. Native focus/manager checks and generated
+handler tests passed. The packaged capture payload is byte-identical to
+Release 24. In-game signature and callout recovery remains unverified.
+Package: `Preview 10 Explicit OCR Calibration`.
+
+## Preview 10 Release 24 — Focus until pointer exit
+
+Built from Release 23 on `agent/candidate19-preview10-omarchy` at
+`1bbbf326431bd4d32423e14e8fc617c693276481` plus local changes.
+A focused Arrange card retains interaction after F-up until pointer exit.
+Journal title, body, and Type mode share one keyboard focus session.
+The activation key's repeats are suppressed and a subsequent F types normally.
+Journal returns focus on pointer exit, Escape, or Done.
+
+**Automated verified:** Native focus and widget manager tests passed. A check
+against packaged handlers passed for Journal activation repeat suppression,
+normal F typing after key-up, and focus restoration on pointer exit.
+**Packaged verified:** Release 24 and its payload manifest passed in
+`Preview 10 Focus Until Pointer Exit`. Release 23 remains installed.
+**Next:** Install Release 24 and verify both Journal fields and focus release
+over Star Citizen on Omarchy.
+
+## Preview 10 Release 23 — Refinery, Journal and drag release
+
+Built from verified Release 22 on `agent/candidate19-preview10-omarchy` at
+`1bbbf326431bd4d32423e14e8fc617c693276481` plus local changes. The refinery
+uses its own saved region through the Mining Scanner gear. Journal text fields
+can take keyboard focus after a held-F click. Escape or focus loss ends editing.
+The drag and resize handlers ignore a stale end from another card and retain
+the last position applied during movement.
+
+**Release 22 field log:** Refinery OCR reported zero lines in the default crop.
+Logged card drags landed at the requested coordinates with no evidence of a grid.
+**Automated verified:** Native focus and widget manager tests passed. Packaged
+handlers passed checks for independent refinery saving, Journal Escape and
+focus restoration, and unrelated drag-end rejection.
+**Packaged verified:** Release 23 and its payload manifest passed in
+`Preview 10 Refinery Journal and Drag`. Release 22 remains installed.
+**Next:** Install Release 23, then verify Journal typing, an active Refinement
+Center job with a calibrated outline, and dragging multiple cards across displays.
+
+## Preview 10 Release 22 — Tray Quit repair
+
+The installed Release 22 Electron process remained registered in the tray after
+emitting Quit. Electron stopped processing its in-process timeout during shutdown.
+The Preview 10 launcher now provides a per-launch marker. A separate watchdog
+allows graceful cleanup, then ends the same Electron process after 2.5 seconds
+if it is still alive. The launcher handles that marked exit without a Safe Mode
+retry.
+
+**Desktop verified on Omarchy:** A user-local launcher for the installed Release 22
+starts the patched app from the app menu. With a disposable ArchVerse profile,
+the tray Quit action removed the D-Bus tray item and left no bundled Electron
+processes. The local launcher falls back to the packaged launcher when the
+installed main program changes.
+
+**Automated verified:** The packaging template emitted the tested Quit handler
+and ignored duplicate clicks. The wrapper preserved ordinary failures and
+unmarked status 137, and accepted a marked status 137 as intentional shutdown.
+Shell and JavaScript syntax checks and `git diff --check` passed.
+The full package build and in-game quit with active OCR are unverified.
+
+## Preview 10 Release 22 — Monitor layout restore
+
+Based on the verified Release 21 package and local branch
+`agent/candidate19-preview10-omarchy` at
+`1bbbf326431bd4d32423e14e8fc617c693276481`. Native widgets store the
+display and display-relative position. On first map, the manager reapplies
+the saved position after XWayland placement and avoids saving transient
+startup coordinates. Existing layouts with desktop coordinates still load.
+
+**Automated verified:** Widget manager and native focus tests passed.
+A temporary XWayland widget reopened twice at the exact saved coordinates
+on a different physical display from the pointer, testing both the legacy
+layout and the new display-aware layout.
+**Packaged verified:** Release 22 Arch package and its inner manifest passed
+in `Preview 10 Monitor Layout Restore`. Release 22 is installed on Omarchy.
+**Field verified on Omarchy:** On December 5, 2026, Gabe confirmed that all
+widgets returned to their last saved positions after quitting and reopening
+Release 22. Use Release 22 as the layout baseline for the upstream port.
+
+## Preview 10 Release 21 — XWayland card targeting
+
+Built from the verified Release 20 package on
+`agent/candidate19-preview10-omarchy` at base commit
+`1bbbf326431bd4d32423e14e8fc617c693276481` with local changes.
+The Release 20 field log shows physical F-down/up and widget input transitions
+but no arrange focus request. Release 21 adds the existing X11 root pointer
+as a second hit-test source and logs the first missed target per F hold.
+**Automated verified:** Native focus and widget manager tests passed.
+**Packaged verified:** Release 21 installed from `Preview 10 XWayland Card Targeting`;
+all 1,889 package files were present.
+**Field verified on Omarchy with normal Wine/XWayland:** Gabe reported passing
+the requested held-F retests. The Electron log records widget focus acquisition,
+return to the game beyond a widget, and a subsequent focus acquisition before
+F release. It also records one accepted refinery job. The log cannot independently
+verify visual appearance or each gesture.
+Release 21 is the Omarchy baseline for upstream comparison. Gamescope remains
+an opt-in compatibility test, and cross-distro checks remain separate gates.
+**Next:** Compare and pin the upstream changes for an isolated test build.
+
+## Preview 10 Release 20 — Held-F handoff between cards
+
+Built from the checksum-verified Release 19 Arch package on
+`agent/candidate19-preview10-omarchy`, base commit
+`1bbbf326431bd4d32423e14e8fc617c693276481`, with local changes and the same upstream pin.
+Omarchy with Wine/XWayland is the primary field target. Gamescope is opt-in,
+with direct Gamescope PipeWire preferred when a Gamescope session is in use.
+
+**Release 19 field evidence:** The first card acquired focus, then the log
+recorded a pointer boundary exit and external focus changes. The focus helper
+ended interaction after a boundary exit even though physical F was still held.
+
+**Automated:** Native focus and widget manager tests passed. Focus tests cover a
+second widget acquiring focus within the same F hold, retaining an active drag
+through a boundary miss, and avoiding focus restoration over an unrelated app.
+Release 20 keeps watching for the next card after a normal boundary exit.
+
+**Next field test:** Move one card, release the mouse button while keeping F
+held, cross a gap, then drag a second card over Star Citizen in normal gameplay.
+Release F and confirm clicks pass through. Package: `Preview 10 Held F Card Handoff`.
+
+## Preview 10 Release 19 — Card fit and arrange
+
+Built on the verified Release 18 portable artifact. The branch remains
+`agent/candidate19-preview10-omarchy` at base commit
+`1bbbf326431bd4d32423e14e8fc617c693276481`, with local changes and the same upstream pin.
+Event Tracker fills its frame. Mission Tracker applies the native fade to its
+background, including under AMD-lite CSS. SC Feed maps in Arrange even when
+disabled, and leaves Arrange with the saved visibility preference intact.
+Native Arrange explicitly focuses the card renderer, adds a scoped X11
+activation fallback, and can use the mapped Gamescope pointer after verified focus.
+
+**Field evidence from Release 18:** Dragging worked over Star Citizen with Escape
+or mobiGlas open, and failed with gameplay holding the cursor. The supplied log
+shows 272 sampled X11 numeric reads without a usable signature, typically empty
+or unrelated HUD text in the 580×280 acquisition crop, and one local commit
+timeout. No logged signature classification explains the reported misses.
+Capture, OCR, and sidecar payloads are byte-identical to Release 18.
+
+**Automated verified:** Native focus and widget manager tests passed. The
+Electron XWayland smoke test verified full-frame Event Tracker and 55% Mission
+Tracker fade in AMD-lite. The packaged main's SC Feed show/hide path passed a
+visibility transition check. Omarchy in-game drag with the cursor captured is
+still unverified.
+
+**Next:** Install Release 19 and test an in-game drag with Escape and mobiGlas
+closed. Verify that SC Feed can be positioned while Arrange is active.
+
+## Preview 10 Release 18 — Card dragging and ship themes
+
+Built from Release 17 commit `1bbbf326431bd4d32423e14e8fc617c693276481` on
+`agent/candidate19-preview10-omarchy`. The upstream target remains pinned.
+Independent cards use the sidecar's resolved theme, including updates while open.
+Arrange mode drags from card surfaces. Standalone cards keep their outer title
+strip hidden during arrange. Dedicated cards retain their in-card controls.
+Resource and refinery OCR retain independent capture regions and existing engines.
+
+**Field evidence from Release 17:** The supplied Electron log shows classified
+resource signatures through X11 window capture and one accepted Refinement
+Center job through RapidOCR at 06:45:15 UTC. Timer rendering and countdown were
+unconfirmed. The user reported inconsistent ship theming across cards.
+
+**Automated verified for Release 18:** The Preview 10 package contract passed
+with 20 approved changes. Widget manager and native focus tests passed.
+An Electron/XWayland smoke test verified the Mission card's height, fade, hidden
+title, drag start and end from its body in arrange mode, restored iframe input,
+and theme updates on both the wrapper and iframe. Capture and sidecar code
+match Release 17. The package and portable archive are in
+`Preview 10 Card Drag and Ship Themes`.
+
+**Next field test:** Install Release 18 on Omarchy and check live ship changes
+and held-F card dragging over Star Citizen. Verify the refinery timer display
+with an active job.
+
+## Candidate 19 Preview 10 — November 20, 2026
+
+The verified foundation branch tip before implementation was
+`47a5af7a2e6a529d4b4f0909a905022dc34c90fa`. The Preview 9 GitHub Actions artifact was no
+longer listed. Rebuilding its archive using the pinned release and Preview 9 workflow produced
+the recorded SHA-256 `943185b8e8f5c7635d94ebe00ecf8a7ee69cf7989bf60c05f3ca037018d29c02`.
+The retrieved Preview 9 field log also matched its recorded checksum. The upstream target
+was left pinned.
+
+Preview 10 adds SC Feed to the opt-in native windows alongside Log and Infographic Viewer.
+It uses the shared appearance menu and layout storage. Idle SC Feed stays outside held-F
+hit testing, and hiding an active native widget clears its input latch. The ordinary launcher
+still offers the Candidate 19 Canvas. Omarchy/Hyprland is the primary field target using
+the existing XWayland backend. See [installation and field test](ARCHVERSE-PREVIEW10-FIELD-TEST.md).
+
+**Automated verified locally:** TypeScript, widget-window and worker shutdown checks,
+Linux hotkey lock, renderer and startup audits, Linux bridge, Gamescope pointer, keyboard,
+capture/session/cadence, encoder, portal, refinery, preload, and RapidOCR controls passed.
+All four extracted-package Electron window tests passed on the Omarchy XWayland session.
+Hyprland sometimes adjusted the initial position or size in the smoke tests. The tests
+use the compositor's actual initial rectangle to verify move and resize deltas.
+Full launcher smoke testing with a temporary profile loaded all three widget windows
+and started the sidecar. The unpacked smoke run reported EACCES for physical keyboard
+devices before installation of the included active-seat udev rule.
+
+**Packaged verified locally:** Both the Arch x86-64 package and portable archive passed
+their outer checksums. The extracted Arch payload passed its internal manifest,
+and package metadata and launcher entries were inspected. Package contents were compared
+against Candidate 19 and reconstructed Preview 9 to confirm the capture, OCR, and sidecar
+payloads remained byte-identical. Artifact checksums are in the delivery directory.
+
+**Unverified:** Installation on the live system and Star Citizen field behavior, including
+physical held-F, focus, click-through, restored window geometry, exact capture source and
+latency, and non-Gamescope fallback. CachyOS/KDE, Nobara/Fedora KDE, and Debian KDE smoke
+tests have not been repeated for Preview 10. Next: install the test package and run the
+Omarchy field script with the existing game launch settings.
+
+### Preview 10 arrange follow-up
+
+Omarchy field feedback showed that Shift+F6 lit the native handles, but the Canvas
+could intercept clicks meant for native widgets or other apps. The field log shows
+some Infographic Viewer drags made it through. The packaged main process also showed
+that the normal Canvas input policy treated arrange mode as an unconditional Canvas
+input claim. Arch package release 2 forces Canvas click-through and disables Canvas
+focus while native widgets are in arrange mode. Legacy Canvas handling outside native
+arrange is preserved.
+
+The packaged input regression, Linux bridge, startup, Gamescope pointer and hotkey
+checks passed. Capture, direct Gamescope PipeWire, the RapidOCR worker and the sidecar
+matched release 1 byte for byte. Both release 2 artifacts and the extracted Arch
+manifest verified. The next field check is dragging a native widget and clicking
+another app through the Canvas during Shift+F6 arrange mode.
+
+### Preview 10 optional tab groups
+
+Gabe approved independent movable widgets with optional tabs. Release 3 preserves saved
+tab groups in the Canvas and routes ungrouped Log, Infographic Viewer and SC Feed to native
+windows. The Canvas startup snapshot suppresses independent native copies without changing
+the visibility state used by the tray. Changing a saved Canvas group refreshes ownership.
+Creating and moving groups as native windows remains part of the next migration work.
+
+The packaged group-policy and arrange regressions passed. Two isolated Hyprland launches
+verified that grouped Log and Infographic Viewer did not create native copies, while the
+same widgets created native windows with an ungrouped layout. SC Feed created its own
+window in both cases. The release 2 capture, OCR worker and sidecar payloads were unchanged.
+Mission & BP Tracker still shares the Canvas renderer's typing, preferences and OCR
+controls. Next, split its panel from the Canvas shell without losing those controls.
+
+### Preview 10 What’s New startup fix
+
+In Omarchy field testing, the log showed the first F press creating the Canvas during
+native arrange mode just before the reported What’s New popup and desktop input loss.
+The automatic Canvas patch notes request the same modal input and focus as the HUD hub.
+Release 4 leaves automatic patch notes off in the native preview and keeps manual access
+from the hub. Deferred Canvas focus requests are blocked during native arrangement.
+The package tests verify the preview and ordinary launch cases. The Linux bridge,
+Gamescope pointer and hotkey checks passed. Capture, RapidOCR and the sidecar matched
+release 3 byte for byte. The exact cursor-loss sequence still requires an Omarchy retest.
+
+### Preview 10 arrange input follow-up
+
+The release 4 field log confirmed Infographic Viewer movement. It also showed F-down
+reaching the Canvas interaction pipeline while the native handles were already active.
+Release 5 reserves Shift+F6 arrange mode for direct pointer input to the native widgets.
+F-down and existing held-F pointer probes cannot start a Canvas interaction during
+that mode. A second preview launcher invocation displays the existing Canvas without
+requesting focus. Outside arrange, the existing held-F routing still applies.
+
+Packaged regression and Linux bridge checks passed. The user requested all widgets
+become independently movable, with optional tab groups. This input fix does not
+complete that migration. Mission & BP Tracker remains the next migration target.
+
+### Preview 10 native-only test
+
+Release 6 starts without a desktop Canvas from the Arch launcher. The native-only
+pointer gate picks a visible widget only while F is physically held and the pointer
+is inside its bounds. Leaving the bounds or releasing F restores click-through. This
+also applies during Shift+F6 arrange mode. Existing native widgets and standalone
+panels use individual windows with their own appearance and geometry. The test layout
+is stored separately from the earlier preview layout.
+
+The packaged regression and window-manager tests passed. An isolated Hyprland launch
+created Mission & BP Tracker, Infographic Viewer, Mining Scanner, Journal and Log
+without mapping the Overlay Manager and started the log watcher. Capture and sidecar
+payloads stayed byte-identical. Live game click-through and fullscreen stacking need
+field checks. The standalone widgets do not yet provide Canvas-specific typing, OCR
+indicators and setup, browser views, native tab groups, or a native Unlock Alert.
+The earlier launchers remain in the portable archive for comparison.
+
+### Preview 10 native widget input follow-up
+
+Release 6 field feedback showed visible widgets and successful arrange toggles, but
+no widget hover or drag events. Release 7 tracks live host mouse events while F is
+held, with Electron as the initial pointer fallback. Native arrange gestures use the
+same pointer sample as hit testing and apply the new bounds before testing the
+pointer against them. This prevents a fast drag from ending at its old rectangle.
+F release and pointer exit still close the click and scroll gate. Hosted widgets
+also apply their own fade settings to the standalone page where it uses the shared
+appearance tokens.
+
+Widget foundation, package, renderer audit and existing Linux bridge checks passed.
+Physical click, wheel, drag and focus behavior still require Omarchy field testing.
+
+### Preview 10 native input stability
+
+The release 7 field log showed input opening and closing within a single F hold,
+sometimes 1–22 ms after opening. The messages reported unchanged focus. Release 8
+enables the visible native window rectangles for the duration of F, so XWayland
+routes clicks and wheel events within those windows and routes the surrounding
+desktop normally. Native-only arrange gestures use delivered renderer mouse events.
+A transient global pointer sample can no longer close the gate. F-up disables input.
+
+Widget and package tests passed. A temporary XWayland widget on this Hyprland session
+reported a 1-pixel Electron passthrough shape before and after the held state, and
+the full widget input rectangle during the hold. Star Citizen click, wheel, drag, and
+fullscreen interaction still require a field retest.
+
+### Preview 10 card view
+
+Release 9 removes the outer background and idle header from the standalone widget
+frames. Mission & BP Tracker fits its height to the card. Hold F to show the controls,
+or use Shift+F6 and hold F to arrange. Fade sliders preview changes live even with
+Full on hover enabled. An Electron fixture verified the compact height, hidden idle
+controls, and fade propagation to the card; packaged and Linux bridge checks passed.
+
+On the user’s Hyprland desktop, Star Citizen reported compositor and client fullscreen
+state 2. F transitions were present in the logs, and the user reported the same viewer
+could be clicked away from the game. The fullscreen input issue remains unverified
+in Borderless Windowed and is outside this card-rendering change.
+
+### Preview 10 Infographic Viewer Hide control
+
+Release 10 adds a Hide button to the native Infographic Viewer header. The sender-owned
+action uses the normal visibility setter, so the saved open flag and Widgets menu stay
+in sync. Reopening preserves the selected PNG and window layout. An Electron button
+smoke test and the package comparison passed. The release 8 field log confirmed native
+Mission Tracker and Mining drags and F transitions, without establishing where the
+compositor routed clicks over the fullscreen game.
+
+### Preview 10 tray shortcuts and arrange chrome
+
+Release 11 keeps the standalone card header hidden during ordinary held-F interaction
+and exposes it in Shift+F6 arrange mode. Mission & BP Tracker also hides the leftover
+Canvas grip, reset, cog and close strip inside its standalone card. Infographic Viewer
+was present near the bottom of the tray’s long widget list. Its checked toggle now
+appears at the top alongside Configuration and First-time setup. The two configuration
+actions reuse the normal Settings window and setup wizard. The package, renderer and
+Linux bridge checks passed.
+
+### Preview 10 scanner fit, background fade and upstream review
+
+Release 12 fits the Resource Scanner host height to the card and removes the redundant
+host panel surface. The native background slider now expresses 0–95% fade, stores the
+corresponding opacity, and defaults text opacity independently. A temporary Electron
+fixture verified fitted height and live 95% fade. Package and Linux bridge checks
+passed. Capture, direct Gamescope PipeWire, RapidOCR and the sidecar matched release 11.
+
+The original upstream main was checked at `fe0ebc3670db78cc2c9f3239d5bbedae7d040758`.
+The latest verified tag was v0.1.50 at `9bed7a3e4eb4932aa8b6141a6da64f9fa3237b2e`.
+Its diff from the frozen v0.1.47 baseline spans 60 files, including main, preload,
+Canvas and sidecar changes. Keep the pin for the current test. Review upstream in a
+separate port branch once the card and input baseline is field-confirmed. Import
+widget and data changes by behavior, then run the Linux contract and field checks.
+
+### Preview 10 widget controls and Mining OCR
+
+Release 13 places Quit ArchVerse at the top of the tray, uses normal app cleanup,
+and enforces a bounded exit if Electron stalls. Hosted cards clip to rounded corners
+and expose a floating gear on held-F hover without adding an idle header. The Resource
+Scanner gear can enable Mining Assistant OCR and edit the existing normalized Resource
+OCR region without creating a Canvas. The user's field profile had Mining Assistant
+disabled and no Mining heartbeat. The release leaves the explicit opt-in in the user's
+control. The region fields are percentages, and a draggable region preview is still
+absent in native-only mode.
+
+The release 12 log showed F opening the XWayland input gates while Star Citizen was
+active, even on multi-second holds. It does not identify the destination of those
+clicks. Fullscreen game input remains a separate unresolved issue. Capture, direct
+Gamescope PipeWire, the RapidOCR worker, and the sidecar matched release 12.
+
+### Preview 10 Mining OCR outline
+
+Release 14 moves the standalone settings gear to the bottom right of the card. The
+Resource Scanner gear can show a separate dashed OCR outline, positioned from the
+same capture-display geometry the prior Canvas editor used. Shift+F6 plus held F
+moves or resizes the outline. A completed gesture saves the normalized Resource
+Signature region through the existing config endpoint. Native Mining restores the
+audio autoplay policy previously supplied by the Canvas and mutes the renderer when
+hidden. The capture, Gamescope, RapidOCR and sidecar payloads match release 13.
+
+The release 13 field log showed active OCR and healthy IPC on X11 fallback. The crop
+mostly read Decoy and Noise HUD text. An 8000 read stayed pending distinct-frame
+confirmation; the log does not establish an accepted signature to announce. The
+confirmation gate and catalog remain intact. The next field test is to place the
+outline around the RS readout, capture two confirming frames, and check the displayed
+and announced result. Fullscreen widget input and visible outline alignment on the
+user's exact game layout remain unverified.
+
+### Preview 10 native arrange focus handoff
+
+Release 15 requests focus for a single native widget when F is held over it in
+Shift+F6 arrange mode. Releasing F, pressing Escape, leaving the card or ending
+arrange releases the handoff. The previous window is restored only if the widget
+still owns focus. One focus request per F hold avoids stealing focus back from a
+window the user selected. The log records request, verification, and release.
+
+Temporary XWayland windows on the user's Hyprland session confirmed that toolbar
+and initially non-focusable utility windows rejected the handoff. Mapping a
+focus-capable utility window inactive and click-through allowed focus and restore
+to pass. Automated tests passed for boundary exit, F-up, denied activation, and an
+external focus change. Fullscreen Star Citizen drag remains a field check. The
+normal non-arrange held-F path and capture payloads remain unchanged.
+
+### Preview 10 drag sampling and capture display retention
+
+Release 15 field logs confirmed several native widget drags, including the OCR
+outline, but showed inconsistent movement while the window was being repositioned.
+Release 16 samples pointer start and movement through one host coordinate source
+while the widget owns focus. It suspends card auto-fit during a drag or resize,
+and defers the pointer boundary check until the active gesture ends. F-up and
+external focus loss still stop the operation.
+
+The same field run showed portal timeouts, X11 fallback errors, and frames normalized
+to 1080×1920. The packaged capture and location paths now reuse the last verified
+game rectangle when a foreground report lacks geometry. The OCR outline rejects
+a saved edit if the capture display changed while it was open. No capture backend,
+frame-source string, confirmation gate, OCR worker, or sidecar was changed. Fullscreen
+stacking remains a separate Hyprland issue. Borderless Windowed is the next live
+test for an outline that stays behind the game.
+
 ## Candidate 19 multi-window migration foundation — September 28, 2026
 
 Work branch: `agent/candidate19-multi-window-foundation`, based exactly on Candidate 19 commit
