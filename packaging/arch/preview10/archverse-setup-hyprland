@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if (( EUID == 0 )) || [[ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+  exit 1
+fi
+
+hypr_dir="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
+config="$hypr_dir/hyprland.lua"
+if [[ ! -f "$config" ]]; then
+  config="$hypr_dir/hyprland.conf"
+fi
+[[ -f "$config" ]] || exit 1
+
+syntax=lua
+if [[ "$config" == *.conf ]]; then
+  version="$(hyprctl version)"
+  [[ "$version" =~ Hyprland[[:space:]]+([0-9]+)\.([0-9]+) ]] || exit 1
+  syntax=hyprlang
+  if (( BASH_REMATCH[1] == 0 && BASH_REMATCH[2] < 53 )); then
+    syntax=hyprlang-v2
+  fi
+fi
+config="$(realpath -- "$config")"
+
+if grep -qF 'archverse-card-no-titlebar' "$config"; then
+  [[ "${1:-}" != --check ]]
+  exit
+fi
+if [[ "${1:-}" == --check ]]; then
+  exit 0
+fi
+
+backup="$(mktemp -- "$config.archverse-backup.XXXXXXXX")"
+cp -p -- "$config" "$backup"
+updated="$(mktemp -- "$config.archverse-update.XXXXXXXX")"
+trap 'rm -f -- "$updated"' EXIT
+cp -p -- "$config" "$updated"
+case "$syntax" in
+  lua)
+    cat >> "$updated" <<'LUA'
+
+-- Let ArchVerse render its own overlay cards.
+local archverse_card = {
+  class = "^archverse-overlay$",
+  initial_title = "^(ArchVerse Widget( \\[[a-zA-Z][a-zA-Z0-9]*\\])?|SC Feed|Log|Infographic Viewer)$",
+  xwayland = true,
+}
+hl.window_rule({ name = "archverse-card-no-titlebar", match = archverse_card, decorate = false })
+if hl.plugin and hl.plugin.hyprbars then
+  hl.window_rule({ match = archverse_card, ["hyprbars:no_bar"] = true })
+end
+LUA
+    ;;
+  hyprlang)
+    cat >> "$updated" <<'CONF'
+
+# archverse-card-no-titlebar
+windowrule = decorate off, match:class ^archverse-overlay$, match:initial_title ^(ArchVerse Widget( \[[a-zA-Z][a-zA-Z0-9]*\])?|SC Feed|Log|Infographic Viewer)$, match:xwayland true
+CONF
+    ;;
+  hyprlang-v2)
+    cat >> "$updated" <<'CONF'
+
+# archverse-card-no-titlebar
+windowrulev2 = decorate off, class:^archverse-overlay$, initialTitle:^(ArchVerse Widget( \[[a-zA-Z][a-zA-Z0-9]*\])?|SC Feed|Log|Infographic Viewer)$, xwayland:1
+CONF
+    ;;
+esac
+mv -- "$updated" "$config"
+printf 'Added the ArchVerse card rule. Backup: %s\n' "$backup"

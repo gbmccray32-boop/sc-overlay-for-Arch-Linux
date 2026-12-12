@@ -1,5 +1,11 @@
 # ArchVerse Alpha 23 · Candidate 19 · Preview 10
 
+On Hyprland, including Omarchy, First-time setup offers to hide compositor
+title bars on ArchVerse cards. Choose **Yes, hide title bars** to back up and
+update your Hyprland config, or **Keep title bars** to leave it as it is.
+A config that already contains the ArchVerse rule skips this question.
+
+
 Preview 10 adds SC Feed as the third independent window beside Log and Infographic Viewer.
 The primary field target is Omarchy with Hyprland and XWayland on x86-64. The desktop and window
 handling use the existing XWayland backend. The Arch package has a separate launcher entry and
@@ -38,6 +44,21 @@ For a portable install, extract the archive and run `./bin/sc-blueprint-tracker-
 from its extracted directory. To use a separate profile, set
 `SC_TRACKER_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/sc-blueprint-tracker-preview10"`
 before launching. The ordinary `./bin/sc-blueprint-tracker` launcher opens the Candidate 19 Canvas.
+
+## Release 18 card and theme test
+
+- In Configuration, use Auto for the overlay theme. Open Mission & BP Tracker,
+  Mining Scanner, Infographic Viewer, and a utility card such as Journal. Change
+  ships and confirm that cards already open and cards opened afterward use the
+  same resolved theme.
+- Press Shift+F6, hold F over a card, then hold the left mouse button and drag
+  from the card body. Check over Star Citizen and over the desktop. Release the
+  button and check that the position holds. The stand-alone cards have no title
+  strip in either mode. Their gear is available during held-F interaction.
+- Press Shift+F6 again to resume normal card controls. Check the infographic
+  buttons and confirm that input passes through when F is released.
+- Verify that Mining Scanner still recognizes a known signature. Separately open
+  the Refinement Center with an active job and check the card for its timer.
 
 ## Field test on Hyprland
 

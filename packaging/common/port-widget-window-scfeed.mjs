@@ -12,6 +12,7 @@ const nativeWindowScript = `
     const api = window.archverseNativeWidget;
     if (!api) return;
     const head = document.querySelector(".head");
+    const card = document.getElementById("card");
     let arrange = false;
     let dragPointer = null;
     let resizePointer = null;
@@ -25,6 +26,7 @@ ${nativeWidgetChromeScript({ title: "SC Feed", panelId: "card" })}
 
     api.onState((state) => {
       nativeAppearanceInteractive = state?.interactive === true;
+      applyNativeTheme(state?.theme);
       applyNativeAppearance();
       const wasArranging = arrange;
       arrange = state?.arrangeMode === true;
@@ -36,14 +38,14 @@ ${nativeWidgetChromeScript({ title: "SC Feed", panelId: "card" })}
     });
 
 
-    head?.addEventListener("pointerdown", (event) => {
-      if (!arrange || event.button !== 0 || event.target?.closest?.("button, input")) return;
+    card?.addEventListener("pointerdown", (event) => {
+      if (!arrange || event.button !== 0 || event.target?.closest?.("button, input, select, textarea, a, label, [contenteditable]")) return;
       dragPointer = event.pointerId;
-      try { head.setPointerCapture(event.pointerId); } catch {}
+      try { card.setPointerCapture(event.pointerId); } catch {}
       api.drag("start", event.screenX, event.screenY);
       event.preventDefault();
     });
-    head?.addEventListener("pointermove", (event) => {
+    card?.addEventListener("pointermove", (event) => {
       if (event.pointerId === dragPointer) api.drag("move", event.screenX, event.screenY);
     });
     const endDrag = (event) => {
@@ -51,8 +53,9 @@ ${nativeWidgetChromeScript({ title: "SC Feed", panelId: "card" })}
       api.drag("end", event.screenX, event.screenY);
       dragPointer = null;
     };
-    head?.addEventListener("pointerup", endDrag);
-    head?.addEventListener("pointercancel", endDrag);
+    card?.addEventListener("pointerup", endDrag);
+    card?.addEventListener("pointercancel", endDrag);
+    card?.addEventListener("lostpointercapture", endDrag);
     resizeHandle.addEventListener("pointerdown", (event) => {
       if (!arrange || event.button !== 0) return;
       resizePointer = event.pointerId;
@@ -86,7 +89,7 @@ export function portNativeScFeedWindow(input) {
   html = mustReplace(
     html,
     '  .head { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 12px;\n    border-bottom: 1px solid var(--divider); }',
-    '  .head { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 12px;\n    border-bottom: 1px solid var(--divider); }\n  html.native-arrange .head { cursor: move; background: rgba(var(--accent-rgb), 0.18); touch-action: none; }',
+    '  .head { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 12px;\n    border-bottom: 1px solid var(--divider); }\n  html.native-arrange #card { cursor: move; touch-action: none; user-select: none; }\n  html.native-arrange #open { pointer-events: none; }',
     "SC Feed native arrange style",
   );
   html = mustReplace(

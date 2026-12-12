@@ -170,10 +170,33 @@ assert.match(main, /function updateFHoverHit\(\) \{\s*if \(nativeWidgetArrangeAc
 assert.match(main, /if \(widgetWindowPreview\?\.enabled\(\)\) overlay.showInactive\(\);\s*else overlay.show\(\);/);
 
 assert.match(main, /Menu\.buildFromTemplate\(\[\s*\{ label: "Quit ArchVerse"[\s\S]*?\{ label: "Infographic Viewer"[^\n]+\n\s*\{ label: "Configuration…"[^\n]+\n\s*\{ label: "First-time setup…"/);
-assert.match(read(preview, "app/server/overlay/widget-window-standalone.html"), /html:not\(\.native-arrange\) \.head \{ display: none;/);
+assert.match(main, /const marker = process\.env\.SC_TRACKER_QUIT_MARKER/);
+assert.match(main, /process\.ppid === Number\(parent\)\) process\.kill\(Number\(parent\), "SIGKILL"\)/);
+const previewLauncher = read(preview, "bin/sc-blueprint-tracker-window-preview");
+assert.match(previewLauncher, /SC_TRACKER_ELECTRON_BIN="\$ROOT\/bin\/sc-blueprint-tracker-preview-electron"/);
+const electronLauncher = read(preview, "bin/sc-blueprint-tracker-preview-electron");
+assert.match(electronLauncher, /status != 0.*-f "\$SC_TRACKER_QUIT_MARKER"/);
+const standalone = read(preview, "app/server/overlay/widget-window-standalone.html");
+assert.match(standalone, /html \.head \{ display: none;/);
+assert.match(standalone, /native-arrange #content \{ pointer-events: none; \}/);
+assert.match(standalone, /routePointer\(panel, api.drag\)/);
+assert.match(standalone, /root.dataset.theme = theme/);
+assert.match(standalone, /id === "battaglia" \? "\?embedded=1"/);
+assert.match(standalone, /--native-widget-surface/);
+assert.match(main, /!on && !\(nativeOnlyWidgetMode\(\) && nativeWidgetArrangeActive\(\)\)/);
+assert.match(main, /setArrangeMode\(moveMode\);\s*if \(nativeOnlyWidgetMode\(\) && widgetWindowPreview\?\.enabled\(\)\) syncNativeScFeedWindow\(scFeedVisible\)/);
+assert.match(main, /setTheme\(\(await response.json\(\)\).prefs\?\.theme\)/);
+for (const page of ["logview", "bindingwidget", "scfeed"]) {
+  const widget = read(preview, "app/server/overlay/" + page + ".html");
+  assert.match(widget, /card\?\.addEventListener\("pointerdown"/);
+  assert.match(widget, /applyNativeTheme\(state\?\.theme\)/);
+}
 
 assert.match(main, /action === "resource-ocr-outline" && nativeOnlyWidgetMode\(\) && id === "mining"/);
-assert.match(main, /JSON.stringify\(\{ scanRegion: region, linuxOcrRegions: \{ resourceSignature: region \} \}\)/);
+assert.match(main, /\? \{ linuxOcrRegions: \{ refinery: region \} \}/);
+assert.match(main, /: \{ scanRegion: region, linuxOcrRegions: \{ resourceSignature: region \} \}/);
+assert.match(main, /action === "edit-journal"/);
+assert.match(standalone, /Use visible outline for Refinery OCR/);
 assert.match(read(preview, "app/server/overlay/widget-window-standalone.html"), /Show \/ hide OCR outline/);
 
 const baseCapture = read(base, "app/electron/capture.cjs");
@@ -182,12 +205,18 @@ assert.equal(read(preview, "app/electron/capture.cjs"),
   "capture changes only how a verified game rectangle survives missing foreground geometry");
 assert.match(main, /value.phase === "move" && !nativeOnlyWidgetMode\(\)/);
 
+assert.match(main, /offerHyprlandCardTitleBars\(setupWindow, dialog\)/);
+const hyprlandSetup = read(preview, "app/electron/archverse-hyprland-setup.cjs");
+assert.match(hyprlandSetup, /HYPRLAND_INSTANCE_SIGNATURE/);
+assert.match(hyprlandSetup, /defaultId: 1,\s*cancelId: 1/);
+
 const allowed = new Set([
+  "app/electron/archverse-hyprland-setup.cjs",
   "ALPHA23-PROVENANCE.json", "FIELD-TEST.md", "README.md", "app/package-lock.json", "app/package.json",
   "app/electron/main.cjs", "app/electron/capture.cjs", "app/electron/native-widget-focus.cjs", "app/electron/rapidocr-worker.cjs", "app/electron/widget-window-manager.cjs", "app/electron/widget-window-log-preload.cjs",
   "app/electron/widget-window-bindingchart-preload.cjs", "app/server/overlay/logview.html", "app/server/overlay/bindingwidget.html",
   "app/electron/widget-window-scfeed-preload.cjs", "app/server/overlay/scfeed.html", "app/server/overlay/canvas.js",
-  "app/server/overlay/widget-window-standalone.html", "bin/sc-blueprint-tracker-window-preview", "SHA256SUMS",
+  "app/server/overlay/widget-window-standalone.html", "bin/sc-blueprint-tracker-window-preview", "bin/sc-blueprint-tracker-preview-electron", "SHA256SUMS",
 ]);
 const baseFiles = new Set(walk(base));
 const previewFiles = new Set(walk(preview));

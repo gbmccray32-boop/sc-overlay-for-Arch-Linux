@@ -27,18 +27,19 @@ export function standaloneWidgetPage() {
   .head { display: flex; align-items: center; gap: 8px; padding: 5px 8px; flex: none; }
   .head strong { flex: 1; font-size: calc(12px * var(--native-widget-text-scale, 1)); }
   .hbtn { color: inherit; background: transparent; border: 1px solid var(--border); cursor: pointer; }
-  html #panel.wpanel { position: relative; background: transparent; border: 0; box-shadow: none;
+  html #panel { position: relative; background: transparent; border: 0; box-shadow: none;
     backdrop-filter: none; border-radius: 12px; overflow: hidden; }
-  html:not(.native-arrange) .head { display: none; position: absolute; inset: auto 4px 0 auto; z-index: 2; padding: 4px; }
-  html.widget-interactive:not(.native-arrange) #panel:hover .head,
-  html.widget-interactive:not(.native-arrange) body:has(.archverse-native-menu.open) .head { display: flex; }
-  html:not(.native-arrange) .head strong { display: none; }
+  html .head { display: none; position: absolute; inset: auto 4px 0 auto; z-index: 2; padding: 4px; }
+  html.widget-interactive #panel:hover .head,
+  html.widget-interactive body:has(.archverse-native-menu.open) .head { display: flex; }
+  html .head strong { display: none; }
   #panel > iframe { width: 100%; flex: 1; min-height: 0; border: 0; opacity: 1; }
   #resize { display: none; position: absolute; bottom: 0; right: 0; width: 28px; height: 28px;
     cursor: nwse-resize; color: var(--cyan-text); background: var(--panel-solid); touch-action: none; }
   html.native-arrange #resize { display: block; }
-  html.native-arrange .head { cursor: move; touch-action: none; background: rgba(var(--accent-rgb), 0.18); }
-  html.ocr-outline #panel.wpanel { border: 2px dashed #70dcea; outline: 1px solid #112326; outline-offset: -3px; }
+  html.native-arrange #panel { cursor: move; touch-action: none; user-select: none; }
+  html.native-arrange #content { pointer-events: none; }
+  html.ocr-outline #panel { border: 2px dashed #70dcea; outline: 1px solid #112326; outline-offset: -3px; }
   html.ocr-outline #panel > iframe, html.ocr-outline .archverse-native-menu-button { display: none; }
   html.ocr-outline:not(.native-arrange) .head { display: flex; inset: 0 auto auto 0; pointer-events: none; }
   html.ocr-outline:not(.native-arrange) .head strong { display: block; background: #101e27; padding: 4px; }
@@ -46,7 +47,7 @@ ${nativeWidgetChromeStyle}
 </style>
 </head>
 <body>
-<main id="panel" class="wpanel">
+<main id="panel">
   <header class="head"><strong id="title"></strong></header>
   <iframe id="content"></iframe>
 </main>
@@ -58,7 +59,7 @@ ${nativeWidgetChromeStyle}
     const api = window.archverseNativeWidget;
     const outline = id === "resourceOcrOutline";
     if (!api || (!outline && !Object.hasOwn(widgets, id))) return;
-    const { title, page } = outline ? { title: "Resource OCR area" } : widgets[id];
+    const { title, page } = outline ? { title: "OCR calibration area" } : widgets[id];
     document.documentElement.classList.toggle("ocr-outline", outline);
     const panel = document.getElementById("panel");
     const head = panel.querySelector(".head");
@@ -74,11 +75,32 @@ ${nativeWidgetChromeStyle}
     function reportCardHeight() {
       const card = frame.contentDocument?.getElementById("panel");
       if (!card) return;
-      api.fitCard(Math.ceil(card.getBoundingClientRect().height + (document.documentElement.classList.contains("native-arrange") ? head.getBoundingClientRect().height : 0)));
+      api.fitCard(Math.ceil(card.getBoundingClientRect().height));
     }
     frame.addEventListener("load", () => {
       observer?.disconnect();
       syncMiningAudio();
+      if (id === "notepad") {
+        const journal = frame.contentDocument;
+        journal?.addEventListener("click", async (event) => {
+          const control = event.target.closest?.("#noteTitle, #noteBody, #typeBtn");
+          if (!control || !interactive || arrange || event.button !== 0) return;
+          const typeButton = control.id === "typeBtn";
+          if (typeButton) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            if (journalEditing) {
+              await api.menuAction("end-journal-edit");
+              return;
+            }
+          }
+          const field = typeButton ? journal.getElementById("noteTitle") : control;
+          if (await api.menuAction("edit-journal")) {
+            frame.contentWindow.focus();
+            field?.focus();
+          }
+        }, true);
+      }
       const doc = frame.contentDocument;
       const card = doc?.getElementById("panel");
       if (!card) return;
@@ -86,14 +108,19 @@ ${nativeWidgetChromeStyle}
       style.textContent = "html,body { margin:0; background:transparent; } #panel { box-sizing:border-box; width:100%; margin:0; transform:none; border-radius:12px; overflow:hidden; }"
         + (compact ? "#panel .brandtab, #panel > .whood, #panel > #resizeHandle, #panel > #moveBanner { display:none !important; }" : "");
 
+      if (id === "battaglia") style.textContent += "html body #panel { width:100%; height:100%; margin:0; }";
+      doc.documentElement.classList.add("archverse-native-card");
+      if (id === "blueprint") style.textContent += "html.archverse-native-card body #panel {"
+        + "background:linear-gradient(180deg,color-mix(in srgb,var(--panel-top) calc(var(--native-widget-surface, 1) * 100%),transparent),"
+        + "color-mix(in srgb,var(--panel-bot) calc(var(--native-widget-surface, 1) * 100%),transparent)) !important;"
+        + "backdrop-filter:none !important; box-shadow:none; }";
       doc.head.appendChild(style);
       if (!compact) return;
       observer = new ResizeObserver(reportCardHeight);
       observer.observe(card);
-      observer.observe(head);
       reportCardHeight();
     });
-    if (page) frame.src = "/" + page;
+    if (page) frame.src = "/" + page + (id === "battaglia" ? "?embedded=1" : "");
 
 ${nativeWidgetChromeScript({ title: "Widget", iframeId: "content" })}
 
@@ -133,6 +160,22 @@ ${nativeWidgetChromeScript({ title: "Widget", iframeId: "content" })}
       saveOutline.className = "archverse-native-menu-action";
       saveOutline.textContent = "Use visible outline as OCR crop";
       miningOptions.appendChild(saveOutline);
+      const refineryOutline = document.createElement("button");
+      refineryOutline.type = "button";
+      refineryOutline.className = "archverse-native-menu-action";
+      refineryOutline.textContent = "Show / hide Refinery OCR outline";
+      miningOptions.appendChild(refineryOutline);
+      const saveRefinery = document.createElement("button");
+      saveRefinery.type = "button";
+      saveRefinery.className = "archverse-native-menu-action";
+      saveRefinery.textContent = "Use visible outline for Refinery OCR";
+      miningOptions.appendChild(saveRefinery);
+      for (const [button, action] of [[refineryOutline, "refinery-ocr-outline"], [saveRefinery, "save-refinery-ocr-outline"]]) {
+        button.addEventListener("click", async () => {
+          const result = await api.menuAction(action);
+          status.textContent = result?.message || "Refinery OCR outline unavailable.";
+        });
+      }
       saveOutline.addEventListener("click", async () => {
         const result = await api.menuAction("save-resource-ocr-outline");
         status.textContent = result?.message || "OCR outline unavailable.";
@@ -178,23 +221,32 @@ ${nativeWidgetChromeScript({ title: "Widget", iframeId: "content" })}
 
     let arrange = false;
     let interactive = false;
+    let journalEditing = false;
     api.onState((state) => {
       requestedVisible = state?.requestedVisible === true;
       syncMiningAudio();
       arrange = state?.arrangeMode === true;
       interactive = state?.interactive === true;
+      journalEditing = state?.keyboardEditing === true;
+      if (id === "notepad") {
+        const typeButton = frame.contentDocument?.getElementById("typeBtn");
+        if (typeButton) {
+          typeButton.textContent = journalEditing ? "✓ Done" : "✎ Type mode";
+          typeButton.classList.toggle("active", journalEditing);
+        }
+      }
       document.documentElement.classList.toggle("widget-interactive", interactive);
       nativeAppearanceInteractive = interactive;
       applyNativeAppearance();
       document.documentElement.classList.toggle("native-arrange", arrange);
-      document.getElementById("title").textContent = arrange && !interactive ? title + " · Hold F to move" : title;
+      applyNativeTheme(state?.theme);
       if (!interactive) nativeMenu.classList.remove("open");
     });
 
     function routePointer(element, send) {
       let pointer = null;
       element.addEventListener("pointerdown", (event) => {
-        if (!arrange || !interactive || event.button !== 0 || event.target.closest(".archverse-native-menu-button")) return;
+        if (!arrange || !interactive || event.button !== 0 || event.target.closest(".head")) return;
         pointer = event.pointerId;
         try { element.setPointerCapture(pointer); } catch { /* pointer already released */ }
         send("start", event.screenX, event.screenY);
@@ -212,7 +264,7 @@ ${nativeWidgetChromeScript({ title: "Widget", iframeId: "content" })}
       element.addEventListener("pointercancel", end);
       element.addEventListener("lostpointercapture", end);
     }
-    routePointer(head, api.drag);
+    routePointer(panel, api.drag);
     routePointer(document.getElementById("resize"), api.resize);
     api.ready();
   })();

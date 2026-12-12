@@ -60,6 +60,7 @@ ${iframeId ? `    const nativeAppearanceFrame = document.getElementById(${JSON.s
 ${iframeId ? `      try {
         const style = nativeAppearanceFrame?.contentDocument?.documentElement.style;
         if (style) {
+          style.setProperty("--native-widget-surface", String(hovered ? 1 : panel));
           style.setProperty("--wsurf", String(hovered ? 1 : panel));
           style.setProperty("--wtext", String(hovered ? 1 : words));
         }
@@ -111,7 +112,16 @@ ${iframeId ? `      try {
     }));
     document.getElementById(${JSON.stringify(panelId)})?.addEventListener("mouseenter", () => applyNativeAppearance());
     document.getElementById(${JSON.stringify(panelId)})?.addEventListener("mouseleave", () => applyNativeAppearance());
-${iframeId ? `    nativeAppearanceFrame?.addEventListener("load", () => applyNativeAppearance());\n` : ""}    api.onMenuState?.(applyNativeAppearance);
+${iframeId ? `    nativeAppearanceFrame?.addEventListener("load", () => applyNativeAppearance());\n` : ""}    const applyNativeTheme = (theme) => {
+      if (typeof theme !== "string") return;
+      document.documentElement.dataset.theme = theme;
+${iframeId ? `      try {
+        const root = nativeAppearanceFrame?.contentDocument?.documentElement;
+        if (root) root.dataset.theme = theme;
+      } catch { /* embedded page is unavailable */ }
+` : ""}    };
+${iframeId ? `    nativeAppearanceFrame?.addEventListener("load", () => applyNativeTheme(document.documentElement.dataset.theme));
+` : ""}    api.onMenuState?.(applyNativeAppearance);
     api.menuState().then(applyNativeAppearance);
   `;
 }

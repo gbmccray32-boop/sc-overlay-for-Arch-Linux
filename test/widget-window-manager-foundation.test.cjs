@@ -74,7 +74,17 @@ const win = manager.create({
   bounds: { x: 480.4, y: 560.6, width: 340, height: 140 },
   preloadPath: path.join("/opt", "archverse", "electron", "scfeed-preload.cjs"),
 });
+const beforeTheme = win.calls.length;
+manager.setTheme("gatac");
+assert.equal(win.calls.at(-1)[2].theme, "gatac");
+manager.setTheme("gatac");
+assert.equal(win.calls.length, beforeTheme + 1, "unchanged themes must not resend widget state");
+manager.setTheme("mobiglas");
+assert.equal(win.calls.at(-1)[2].theme, "mobiglas");
 assert.equal(win.options.title, "ArchVerse Widget [scFeed]");
+let pageTitleUpdatePrevented = false;
+win.emit("page-title-updated", { preventDefault() { pageTitleUpdatePrevented = true; } }, "SC Feed");
+assert.equal(pageTitleUpdatePrevented, true, "page titles cannot overwrite the native rule identity");
 assert.equal(win.options.type, "toolbar");
 assert.equal(win.options.alwaysOnTop, true);
 assert.equal(win.options.skipTaskbar, true);
@@ -215,3 +225,21 @@ assert.equal(viewer.calls.some((call) => call[0] === "focus"), false);
 nativeOnly.closeAll();
 
 console.log("widget-window foundation test: passed");
+
+{
+  const first = { id: 1, label: "DP-1", bounds: { x: 0, y: 0, width: 1920, height: 1080 } };
+  const second = { id: 2, label: "DP-2", bounds: { x: 1920, y: 0, width: 2560, height: 1440 } };
+  const screen = { getAllDisplays: () => [first, second], getDisplayMatching: () => first };
+  first.workArea = first.bounds;
+  const layout = new WidgetWindowManager({
+    ...common, screen, env: { SC_TRACKER_WIDGET_WINDOWS: "native-only" },
+  });
+  const saved = { x: 2200, y: 80, width: 400, height: 250 };
+  assert.deepEqual(layout.restoreBounds(saved), saved, "legacy coordinates on a second display survive");
+  assert.deepEqual(layout.restoreBounds({
+    ...saved, x: 4800, display: { id: 2, label: "DP-2", x: 280, y: 80 },
+  }), saved, "the card follows its original display when its desktop origin changes");
+  assert.deepEqual(layout.restoreBounds({
+    ...saved, x: 7000, display: { id: 9, label: "Disconnected", x: 280, y: 80 },
+  }), { ...saved, x: 0, y: 0 }, "a disconnected display falls back to a visible position");
+}

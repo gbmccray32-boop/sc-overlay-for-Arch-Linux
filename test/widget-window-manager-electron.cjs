@@ -24,6 +24,9 @@ const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "archverse-widget-previe
     win.webContents.once("did-finish-load", resolve);
     win.webContents.once("did-fail-load", (_event, code, description) => reject(new Error(`${code}: ${description}`)));
   });
+  await win.webContents.executeJavaScript('document.title = "Updated page title"; void 0');
+  assert.equal(win.webContents.getTitle(), "Updated page title");
+  assert.equal(win.getTitle(), "ArchVerse Widget [windowProbe]");
   manager.show("windowProbe");
   assert.equal(manager.updateHeldPointer({ x: 30, y: 30 }, true), "windowProbe");
   assert.equal(manager.state("windowProbe").interactive, true);

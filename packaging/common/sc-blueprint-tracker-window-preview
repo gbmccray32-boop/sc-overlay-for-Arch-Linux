@@ -10,6 +10,8 @@ if [[ "${1:-}" == --native-only ]]; then
 fi
 export SC_TRACKER_CONFIG_DIR="${SC_TRACKER_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/sc-blueprint-tracker}"
 mkdir -p -- "$SC_TRACKER_CONFIG_DIR"
+export SC_TRACKER_PREVIEW_ELECTRON="${SC_TRACKER_ELECTRON_BIN:-$ROOT/runtime/electron/electron}"
+export SC_TRACKER_ELECTRON_BIN="$ROOT/bin/sc-blueprint-tracker-preview-electron"
 LOG_FILE="$SC_TRACKER_CONFIG_DIR/electron.log"
 printf '[widget-window] launching Candidate 19 native-window Preview 10; mode=%s\n' "$SC_TRACKER_WIDGET_WINDOWS" | tee "$LOG_FILE" >&2
 set +e

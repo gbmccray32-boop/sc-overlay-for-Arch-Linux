@@ -88,6 +88,7 @@ class WidgetWindowManager {
     env = process.env,
     logger = console,
     layoutPath = "",
+    screen = null,
   } = {}) {
     if (typeof BrowserWindow !== "function") throw new TypeError("BrowserWindow constructor is required");
     if (!preloadPath) throw new TypeError("preloadPath is required");
@@ -99,9 +100,11 @@ class WidgetWindowManager {
     this.env = env;
     this.logger = logger;
     this.layoutPath = layoutPath;
+    this.screen = screen;
     this.mode = widgetWindowMode({ platform, env });
     this.windows = new Map();
     this.arrangeMode = false;
+    this.theme = null;
     this.heldPointer = null;
     this.heldWindowId = null;
     this.drag = null;
@@ -122,7 +125,7 @@ class WidgetWindowManager {
     const widget = normalizeDefinition(definition);
     widget.defaultBounds = { ...widget.bounds };
     const saved = this.readLayout()[widget.id];
-    if (saved) widget.bounds = normalizeBounds(saved);
+    if (saved) widget.bounds = widget.id === "resourceOcrOutline" ? normalizeBounds(saved) : this.restoreBounds(saved);
     if (this.windows.has(widget.id)) throw new Error(`widget window already exists: ${widget.id}`);
 
     const win = new this.BrowserWindow({
@@ -151,6 +154,9 @@ class WidgetWindowManager {
       },
     });
 
+    // A page can finish loading before the compositor first sees this window.
+    // Keep the native identity stable for compositor rules and leave the page title intact.
+    win.on("page-title-updated", (event) => event.preventDefault());
     win.setIgnoreMouseEvents(true, { forward: true });
     win.setMinimumSize?.(260, 160);
     win.webContents?.setWindowOpenHandler?.(() => ({ action: "deny" }));
@@ -168,7 +174,7 @@ class WidgetWindowManager {
     url.hash = new URLSearchParams({ widgetWindow: "1", widgetId: widget.id }).toString();
     win.loadURL(url.toString());
     const save = () => {
-      if (win.isDestroyed?.()) return;
+      if (win.isDestroyed?.() || this.windows.get(widget.id)?.pendingRestore) return;
       const bounds = win.getBounds?.();
       if (bounds) {
         widget.bounds = normalizeBounds(bounds);
@@ -178,13 +184,18 @@ class WidgetWindowManager {
     };
     win.on?.("move", save);
     win.on?.("resize", save);
-    win.once?.("closed", () => this.windows.delete(widget.id));
+    win.once?.("closed", () => {
+      clearTimeout(this.windows.get(widget.id)?.restoreTimer);
+      this.windows.delete(widget.id);
+    });
     this.windows.set(widget.id, {
       definition: widget,
       window: win,
       interactive: false,
       contentActive: !widget.notifier,
       requestedVisible: false,
+      pendingRestore: this.mode === NATIVE_ONLY_MODE && this.screen && saved && widget.id !== "resourceOcrOutline"
+        ? { ...widget.bounds } : null,
     });
     this.logger.log?.(
       `[widget-window] created ${widget.id}; mode=${this.mode} stacking=${this.stackingOwner()}`,
@@ -204,6 +215,19 @@ class WidgetWindowManager {
     this.refreshNativeInput(id);
     if (typeof win.showInactive === "function") win.showInactive();
     else win.show();
+    if (entry.pendingRestore && !entry.restoreTimer) {
+      // XWayland may place a newly mapped utility window on the active output.
+      entry.restoreTimer = setTimeout(() => {
+        entry.restoreTimer = null;
+        if (win.isDestroyed?.() || !entry.requestedVisible) return;
+        const { x, y } = entry.pendingRestore;
+        const actual = win.getBounds();
+        if (actual.x !== x || actual.y !== y) win.setBounds({ ...actual, x, y });
+        entry.pendingRestore = null;
+        this.sendState(id);
+      }, 180);
+      entry.restoreTimer.unref?.();
+    }
     if (this.mode === NATIVE_ONLY_MODE) this.sendState(id);
     return true;
   }
@@ -237,7 +261,7 @@ class WidgetWindowManager {
     // pointer when another X11 window takes focus, and programmatic focus restoration cannot
     // recreate that Wine/raw-input grab. The diagnostic window never owns focus, including while
     // arranging; explicit pointer IPC moves it without a window-manager focus transfer.
-    win.setFocusable?.(false);
+    if (!entry.keyboardEditing && this.retainedFocusId !== id) win.setFocusable?.(false);
     win.setIgnoreMouseEvents(!on, { forward: true });
     this.logger.log?.(`[widget-window] ${id} ${on ? "interactive" : "click-through"}; focus=unchanged`);
     this.sendState(id);
@@ -291,8 +315,15 @@ class WidgetWindowManager {
   refreshNativeInput(id) {
     if (this.mode !== NATIVE_ONLY_MODE) return;
     const entry = this.windows.get(id);
-    this.setInteractive(id, this.nativeInputHeld === true && entry?.requestedVisible === true
-      && (entry.contentActive || this.arrangeMode));
+    this.setInteractive(id, entry?.requestedVisible === true
+      && (entry.keyboardEditing === true || this.retainedFocusId === id
+        || (this.nativeInputHeld === true && (entry.contentActive || this.arrangeMode))));
+  }
+
+  retainNativeFocus(id) {
+    const previous = this.retainedFocusId;
+    this.retainedFocusId = id;
+    if (previous && previous !== id) this.refreshNativeInput(previous);
   }
 
   setNativeInputHeld(held) {
@@ -365,6 +396,7 @@ class WidgetWindowManager {
     const x = Number(point?.x);
     const y = Number(point?.y);
     if (this.drag || this.resize || !this.arrangeMode || !bounds || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+    this.cancelRestore(id);
     this.drag = { id, x, y, bounds, moves: 0, requested: { ...bounds } };
     this.logger.log?.(`[widget-window] ${id} explicit drag started at ${Math.round(x)},${Math.round(y)}`);
     return true;
@@ -413,6 +445,7 @@ class WidgetWindowManager {
     const x = Number(point?.x);
     const y = Number(point?.y);
     if (this.drag || this.resize || !this.arrangeMode || !bounds || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+    this.cancelRestore(id);
     this.resize = { id, x, y, bounds, moves: 0, requested: { ...bounds } };
     this.logger.log?.(`[widget-window] ${id} explicit resize started at ${Math.round(x)},${Math.round(y)}`);
     return true;
@@ -446,7 +479,14 @@ class WidgetWindowManager {
   resetBounds(id) {
     const entry = this.windows.get(id);
     if (!entry) return false;
+    this.cancelRestore(id);
     return this.setBounds(id, entry.definition.defaultBounds);
+  }
+
+  setTheme(theme) {
+    if (typeof theme !== "string" || theme === this.theme) return;
+    this.theme = theme;
+    for (const id of this.windows.keys()) this.sendState(id);
   }
 
   state(id) {
@@ -456,8 +496,10 @@ class WidgetWindowManager {
       mode: this.mode,
       stackingOwner: this.stackingOwner(),
       arrangeMode: this.arrangeMode,
+      theme: this.theme,
       heldInteractive: !this.arrangeMode && this.heldWindowId === id,
       interactive: entry?.interactive === true,
+      keyboardEditing: entry?.keyboardEditing === true,
       contentActive: entry?.contentActive === true,
       requestedVisible: entry?.requestedVisible === true,
       focusPolicy: this.mode === NATIVE_ONLY_MODE && this.arrangeMode ? "temporary-arrange-focus" : "focusless-all-modes",
@@ -470,6 +512,34 @@ class WidgetWindowManager {
     if (!win || win.isDestroyed?.()) return false;
     win.webContents?.send?.("widget-window-preview:state", this.state(id));
     return true;
+  }
+
+  cancelRestore(id) {
+    const entry = this.windows.get(id);
+    if (!entry?.pendingRestore) return;
+    clearTimeout(entry.restoreTimer);
+    entry.restoreTimer = null;
+    entry.pendingRestore = null;
+  }
+
+  restoreBounds(saved) {
+    const bounds = normalizeBounds(saved);
+    if (this.mode !== NATIVE_ONLY_MODE || !this.screen) return bounds;
+    const display = saved.display;
+    const outputs = this.screen.getAllDisplays();
+    const matches = display?.label ? outputs.filter((output) => output.label === display.label) : [];
+    const target = outputs.find((output) => output.id === display?.id && (!display.label || output.label === display.label))
+      || (matches.length === 1 ? matches[0] : null);
+    if (target && Number.isFinite(display.x) && Number.isFinite(display.y)) {
+      bounds.x = target.bounds.x + display.x;
+      bounds.y = target.bounds.y + display.y;
+      return bounds;
+    }
+    // Older profiles stored global coordinates only. Preserve visible placements.
+    if (outputs.some(({ bounds: area }) =>
+      pointInsideBounds({ x: bounds.x + 16, y: bounds.y + 16 }, area))) return bounds;
+    const area = this.screen.getDisplayMatching(bounds).workArea;
+    return { ...bounds, x: area.x, y: area.y };
   }
 
   readLayout() {
@@ -494,9 +564,18 @@ class WidgetWindowManager {
     if (this.saveTimer) clearTimeout(this.saveTimer);
     this.saveTimer = null;
     const value = this.mode === NATIVE_ONLY_MODE ? { ...this.readLayout() } : {};
-    for (const [id] of this.windows) {
+    for (const [id, entry] of this.windows) {
+      if (entry.pendingRestore) continue;
       const bounds = this.bounds(id);
-      if (bounds) value[id] = bounds;
+      if (!bounds) continue;
+      if (this.mode === NATIVE_ONLY_MODE && this.screen && id !== "resourceOcrOutline") {
+        const display = this.screen.getDisplayMatching(bounds);
+        bounds.display = {
+          id: display.id, label: display.label,
+          x: bounds.x - display.bounds.x, y: bounds.y - display.bounds.y,
+        };
+      }
+      value[id] = bounds;
     }
     try {
       fs.mkdirSync(path.dirname(this.layoutPath), { recursive: true });

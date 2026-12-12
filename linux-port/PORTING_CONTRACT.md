@@ -143,6 +143,17 @@ enabled widget only under these conditions:
 - On native Wayland, KWin owns global stacking and placement. ArchVerse must not try to rearrange
   unrelated desktop windows.
 - Widget windows use stable, testable identities. They must not depend on a changing X11 window ID.
+- Native overlay cards must keep a stable compositor-visible identity from construction through
+  the first map and subsequent page loads. An embedded document title must not replace the native
+  `ArchVerse Widget [<id>]` title used by window rules.
+- On Hyprland, including Omarchy, the optional card decoration rule must suppress compositor title
+  bars only for ArchVerse overlay cards. The rule must cover stable native identities and known
+  legacy card titles within the ArchVerse window class. It must leave unrelated windows and the
+  normal controls on ArchVerse Setup and Configuration windows available.
+- Hiding compositor title bars must preserve the card's click-through behavior, held-`F`
+  interaction and focus handoff, and `Shift+F6` Arrange drag and resize controls. First-time setup
+  must get explicit consent before changing the user's Hyprland config, preserve a backup, and
+  leave the config untouched if declined.
 - No migration step may change capture backends and widget-window architecture in the same field
   candidate.
 - Mining moves last. Its capture cadence, Game.log vehicle gate, distinct-frame confirmation, and

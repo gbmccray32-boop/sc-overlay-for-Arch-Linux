@@ -1,6 +1,6 @@
 pkgname=archverse-overlay-preview10
 pkgver=0.1.47.r31.alpha23.candidate19.windowpreview10
-pkgrel=17
+pkgrel=29
 pkgdesc='ArchVerse Candidate 19 Preview 10 test build for Omarchy and Hyprland'
 arch=('x86_64')
 url='https://github.com/gbmccray32-boop/sc-overlay-for-Arch-Linux'
@@ -30,6 +30,7 @@ package() {
   cp -a --no-preserve=ownership "$root/." "$target/"
   chmod 4755 "$target/runtime/electron/chrome-sandbox"
   install -Dm0755 "$startdir/archverse-preview10" "$pkgdir/usr/bin/archverse-preview10"
+  install -Dm0755 "$startdir/archverse-setup-hyprland" "$pkgdir/usr/lib/archverse-preview10/setup-hyprland"
   install -Dm0644 "$startdir/archverse-preview10.desktop" \
     "$pkgdir/usr/share/applications/archverse-preview10.desktop"
   install -Dm0644 "$root/app/build/icon.png" \

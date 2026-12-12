@@ -55,11 +55,14 @@ const canvas = read(canvasPath);
 const launchPatchNotes = "    showWhatsNew(false); // auto-show on launch";
 if (canvas.split(launchPatchNotes).length !== 2) throw new Error("Current Canvas patch-notes launch hook required");
 fs.writeFileSync(path.join(out, canvasPath), canvas.replace(launchPatchNotes, `    if (!new URLSearchParams(location.hash.slice(1)).has("nativeWidgetPreview")) showWhatsNew(false);`));
-for (const file of ["native-widget-focus.cjs", "widget-window-scfeed-preload.cjs", "widget-window-manager.cjs", "widget-window-log-preload.cjs", "widget-window-bindingchart-preload.cjs"]) {
+for (const file of ["archverse-hyprland-setup.cjs", "native-widget-focus.cjs", "widget-window-scfeed-preload.cjs", "widget-window-manager.cjs", "widget-window-log-preload.cjs", "widget-window-bindingchart-preload.cjs"]) {
   fs.copyFileSync(path.join(root, "electron", file), path.join(out, "app/electron", file));
 }
 fs.copyFileSync(path.join(root, "packaging/common/sc-blueprint-tracker-window-preview"), path.join(out, "bin/sc-blueprint-tracker-window-preview"));
 fs.chmodSync(path.join(out, "bin/sc-blueprint-tracker-window-preview"), 0o755);
+
+fs.copyFileSync(path.join(root, "packaging/common/sc-blueprint-tracker-preview-electron"), path.join(out, "bin/sc-blueprint-tracker-preview-electron"));
+fs.chmodSync(path.join(out, "bin/sc-blueprint-tracker-preview-electron"), 0o755);
 
 const version = "0.1.47-r31.alpha23.candidate19.windowpreview10";
 for (const file of ["app/package.json", "app/package-lock.json"]) {
@@ -91,6 +94,7 @@ provenance.widgetWindowPreviewChangedFiles = [
   "app/electron/main.cjs",
   "app/electron/rapidocr-worker.cjs",
   "app/electron/widget-window-manager.cjs",
+  "app/electron/archverse-hyprland-setup.cjs",
   "app/electron/native-widget-focus.cjs",
   "app/electron/widget-window-log-preload.cjs",
   "app/electron/widget-window-bindingchart-preload.cjs",
@@ -101,6 +105,7 @@ provenance.widgetWindowPreviewChangedFiles = [
   canvasPath,
   standalonePath,
   "bin/sc-blueprint-tracker-window-preview",
+  "bin/sc-blueprint-tracker-preview-electron",
   "app/package.json",
   "app/package-lock.json",
   "ALPHA23-PROVENANCE.json",

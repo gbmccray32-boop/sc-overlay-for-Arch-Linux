@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+quit_dir="$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/archverse-quit.XXXXXXXX")"
+trap 'rm -f -- "$quit_dir/marker"; rmdir -- "$quit_dir"' EXIT
+export SC_TRACKER_QUIT_MARKER="$quit_dir/marker"
+status=0
+"$SC_TRACKER_PREVIEW_ELECTRON" "$@" || status=$?
+if (( status != 0 )) && [[ -f "$SC_TRACKER_QUIT_MARKER" ]]; then
+  printf '[launcher] Electron exited with status %s during intentional quit; skipping restart.\n' "$status" >&2
+  exit 0
+fi
+exit "$status"

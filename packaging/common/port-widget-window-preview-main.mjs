@@ -420,6 +420,17 @@ function syncNativeScFeedWindow(on) {
   widgetWindowPreview.show("scFeed");
   return true;
 }
+let nativeWidgetThemeTimer;
+let nativeWidgetThemePending = false;
+async function refreshNativeWidgetTheme() {
+  if (nativeWidgetThemePending || ![...widgetWindowPreview.windows.values()].some(({ window }) => window.isVisible())) return;
+  nativeWidgetThemePending = true;
+  try {
+    const response = await fetch("http://127.0.0.1:" + PORT + "/api/missions", { signal: AbortSignal.timeout(1500) });
+    if (response.ok) widgetWindowPreview.setTheme((await response.json()).prefs?.theme);
+  } catch { /* The sidecar can start or restart after the widget windows. */ }
+  finally { nativeWidgetThemePending = false; }
+}
 function createWidgetWindowPreview() {
   if (widgetWindowPreview) return widgetWindowPreview.enabled();
   widgetWindowPreview = new WidgetWindowManager({
@@ -433,6 +444,8 @@ function createWidgetWindowPreview() {
   });
   if (!widgetWindowPreview.enabled()) return false;
   registerWidgetWindowPreviewIpc();
+  nativeWidgetThemeTimer = setInterval(refreshNativeWidgetTheme, 1500);
+  nativeWidgetThemeTimer.unref?.();
   if (nativeOnlyWidgetMode()) {
     widgetWindowPreview.onArrangeEscape = stopNativeOnlyPointer;
     const { createNativeWidgetFocus } = require("./native-widget-focus.cjs");
@@ -660,7 +673,31 @@ export function portWidgetWindowPreviewMain(input) {
   main = mustReplace(
     main,
     "    Menu.buildFromTemplate([\n      {\n        label: \"Show in-game overlay\"",
-    '    Menu.buildFromTemplate([\n      { label: "Quit ArchVerse", click: () => {\n          app.isQuitting = true;\n          const deadline = setTimeout(() => app.exit(0), 2500);\n          deadline.unref?.();\n          app.quit();\n        } },\n' + trayViewer + '\n      { label: "Configuration…", click: openSettingsSurface },\n      { label: "First-time setup…", click: openSetup },\n      { type: "separator" },\n      {\n        label: "Show in-game overlay"',
+    `    Menu.buildFromTemplate([
+      { label: "Quit ArchVerse", click: () => {
+          if (app.isQuitting) return;
+          app.isQuitting = true;
+          const marker = process.env.SC_TRACKER_QUIT_MARKER;
+          if (marker) {
+            // Electron can hang after emitting quit, when its JS timers no longer run.
+            const watchdog = spawn(process.execPath, ["-e", [
+              'const [parent, marker] = process.argv.slice(1);',
+              'const { writeFileSync } = require("node:fs");',
+              'setTimeout(() => {',
+              '  if (process.ppid !== Number(parent)) return;',
+              '  writeFileSync(marker, "quit");',
+              '  if (process.ppid === Number(parent)) process.kill(Number(parent), "SIGKILL");',
+              '}, 2500);',
+            ].join("\\n"), String(process.pid), marker], {
+              env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+              stdio: "ignore",
+            });
+            watchdog.on("error", error => console.error("[quit] watchdog failed:", error));
+            watchdog.unref();
+          }
+          app.quit();
+        } },
+` + trayViewer + '\n      { label: "Configuration…", click: openSettingsSurface },\n      { label: "First-time setup…", click: openSetup },\n      { type: "separator" },\n      {\n        label: "Show in-game overlay"',
     "place frequently used controls first in the tray",
   );
   main = mustReplace(
@@ -732,8 +769,248 @@ export function portWidgetWindowPreviewMain(input) {
   main = mustReplace(
     main,
     "    hotkeys.unregisterAll();\n    if (process.platform === \"win32\") foreground.stop();",
-    "    hotkeys.unregisterAll();\n    if (nativeOnlyWidgetMode()) stopNativeOnlyPointer();\n    stopWidgetWindowPreviewPointerOperation();\n    widgetWindowPreview?.closeAll();\n    if (process.platform === \"win32\") foreground.stop();",
+    "    hotkeys.unregisterAll();\n    if (nativeOnlyWidgetMode()) stopNativeOnlyPointer();\n    stopWidgetWindowPreviewPointerOperation();\n    clearInterval(nativeWidgetThemeTimer);\n    widgetWindowPreview?.closeAll();\n    if (process.platform === \"win32\") foreground.stop();",
     "preview shutdown",
   );
-  return main;
+  return portWidgetWindowRelease28(portWidgetWindowRelease19(main));
+}
+
+// Also used to stage the follow-up from a verified Release 18 portable payload.
+export function portWidgetWindowRelease19(main) {
+  main = mustReplace(main,
+    "  if (!on || (nativeOnlyWidgetMode() && !overlayEnabled)) {",
+    "  if ((!on && !(nativeOnlyWidgetMode() && nativeWidgetArrangeActive())) || (nativeOnlyWidgetMode() && !overlayEnabled)) {",
+    "show the SC Feed sample in native arrange mode");
+  main = mustReplace(main,
+    "  widgetWindowPreview?.setArrangeMode(moveMode);",
+    "  widgetWindowPreview?.setArrangeMode(moveMode);\n  if (nativeOnlyWidgetMode() && widgetWindowPreview?.enabled()) syncNativeScFeedWindow(scFeedVisible);",
+    "refresh SC Feed visibility when arrange changes");
+  main = mustReplace(main,
+    '      pointer: () => {\n        try { return screen.getCursorScreenPoint(); } catch { return null; }\n      },',
+    `      pointer: () => {
+        try { return screen.getCursorScreenPoint(); } catch { return null; }
+      },
+      gamePointer: () => {
+        if (!overlayWindows.isStarCitizenDirectlyActive()) return null;
+        const point = overlayWindows.gamescopePointerLocation();
+        if (!point) return null;
+        return { physical: point, dip: screen.screenToDipPoint({ x: point.x, y: point.y }) };
+      },
+      restorePointer: ({ physical }) => overlayWindows.moveHostPointer(physical),
+      gameHasFocus: () => overlayWindows.isStarCitizenDirectlyActive(),
+      focusFromGame: (win) => {
+        if (!overlayWindows.isStarCitizenDirectlyActive()) return;
+        const id = String(win.getMediaSourceId()).match(/^window:(\\d+):/)?.[1];
+        if (id) require("node:child_process").execFile("xdotool", ["windowactivate", id], { timeout: 250 }, () => {});
+      },`,
+    "reuse verified Gamescope coordinates for the native focus handoff");
+  return portWidgetWindowRelease21(main);
+}
+
+export function portWidgetWindowRelease21(main) {
+  return portWidgetWindowRelease22(mustReplace(main,
+    "      gamePointer: () => {",
+    `      hostPointer: () => {
+        const point = overlayWindows.pointerLocation();
+        return point && screen.screenToDipPoint(point);
+      },
+      gamePointer: () => {`,
+    "check the X11 root pointer when Electron does not hit an arrange card"));
+}
+
+
+export function portWidgetWindowRelease22(main) {
+  return portWidgetWindowRelease23(mustReplace(main,
+    "  widgetWindowPreview = new WidgetWindowManager({\n    BrowserWindow,",
+    "  widgetWindowPreview = new WidgetWindowManager({\n    BrowserWindow,\n    screen,",
+    "restore native widgets relative to their saved display"));
+}
+
+export function portWidgetWindowRelease23(main) {
+  const replace = (before, after) => { main = mustReplace(main, before, after, "Release 23 widget controls"); };
+  replace('function toggleResourceOcrOutline() {', 'function toggleResourceOcrOutline(kind = "resourceSignature") {');
+  replace('if (widgetWindowPreview.state(resourceOcrOutlineId)?.requestedVisible) {',
+    'if (widgetWindowPreview.state(resourceOcrOutlineId)?.requestedVisible && resourceOutlineCapture?.kind === kind) {');
+  replace('const area = cfg.linuxOcrRegions?.resourceSignature || cfg.scanRegion || { x: 0.33, y: 0.26, w: 0.34, h: 0.225 };',
+    `const area = kind === "refinery"
+    ? cfg.linuxOcrRegions?.refinery || { x: 0.08, y: 0.08, w: 0.84, h: 0.78 }
+    : cfg.linuxOcrRegions?.resourceSignature || cfg.scanRegion || { x: 0.33, y: 0.26, w: 0.34, h: 0.225 };`);
+  replace('resourceOutlineCapture = { x: info.x,', 'resourceOutlineCapture = { kind, x: info.x,');
+  replace('async function saveResourceOcrOutline(id) {',
+    'async function saveResourceOcrOutline(id, kind = "resourceSignature") {');
+  replace('if (id !== resourceOcrOutlineId || !resourceOutlineCapture)',
+    'if (id !== resourceOcrOutlineId || resourceOutlineCapture?.kind !== kind)');
+  replace('body: JSON.stringify({ scanRegion: region, linuxOcrRegions: { resourceSignature: region } }),',
+    `body: JSON.stringify(kind === "refinery"
+        ? { linuxOcrRegions: { refinery: region } }
+        : { scanRegion: region, linuxOcrRegions: { resourceSignature: region } }),`);
+  replace('console.log("[widget-window] Resource OCR area saved " + JSON.stringify(region));',
+    'console.log("[widget-window] " + kind + " OCR area saved " + JSON.stringify(region));');
+  replace('    if (action === "hide" && id === "bindingChart") {', `    if (nativeOnlyWidgetMode() && id === "mining") {
+      if (action === "refinery-ocr-outline") return toggleResourceOcrOutline("refinery");
+      if (action === "save-refinery-ocr-outline") return saveResourceOcrOutline(resourceOcrOutlineId, "refinery");
+    }
+    if (action === "edit-journal" && nativeOnlyWidgetMode() && id === "notepad") {
+      return beginNativeJournalEdit();
+    }
+    if (action === "hide" && id === "bindingChart") {`);
+  replace('function registerWidgetWindowPreviewIpc() {', `function beginNativeJournalEdit() {
+  const entry = widgetWindowPreview.windows.get("notepad");
+  const win = entry?.window;
+  if (!entry?.interactive || nativeWidgetArrangeActive() || !win || win.isDestroyed()) return false;
+  if (entry.keyboardEditing) return true;
+  const previous = overlayWindows.activeWindowDetails();
+  const restore = previous?.id && !overlayWindows.isOwnOverlayWindow(previous);
+  if (restore) overlayWindows.captureActiveWindow();
+  const finish = (returnFocus = false) => {
+    if (!entry.keyboardEditing) return;
+    entry.keyboardEditing = false;
+    win.removeListener("blur", blur);
+    win.removeListener("hide", hide);
+    win.webContents.removeListener("before-input-event", escape);
+    if (!win.isDestroyed()) win.setFocusable(false);
+    if (returnFocus && restore) overlayWindows.restorePreviousWindow();
+  };
+  const blur = () => finish();
+  const hide = () => finish(win.isFocused());
+  const escape = (event, input) => {
+    if (input.type !== "keyDown" || input.key !== "Escape") return;
+    event.preventDefault();
+    finish(win.isFocused());
+  };
+  entry.keyboardEditing = true;
+  win.once("blur", blur);
+  win.once("hide", hide);
+  win.webContents.on("before-input-event", escape);
+  win.setFocusable(true);
+  win.focus();
+  win.webContents.focus();
+  setTimeout(() => { if (!win.isDestroyed() && !win.isFocused()) finish(); }, 450).unref?.();
+  return true;
+}
+function registerWidgetWindowPreviewIpc() {`);
+  for (const [operation, method] of [["Drag", "drag"], ["Resize", "resize"]]) {
+    replace(`function endWidgetWindowPreview${operation}(id) {
+  stopWidgetWindowPreviewPointerOperation();
+  if (nativeOnlyWidgetMode() && widgetWindowPreview.${method}?.id === id && widgetWindowPreview.get(id)?.isFocused()) {
+    try { widgetWindowPreview.${method}To(id, screen.getCursorScreenPoint()); } catch {}
+  }`, `function endWidgetWindowPreview${operation}(id) {
+  if (widgetWindowPreview.${method}?.id !== id) return;
+  stopWidgetWindowPreviewPointerOperation();`);
+  }
+  return portWidgetWindowRelease24(main);
+}
+
+
+export function portWidgetWindowRelease24(main) {
+  const replace = (before, after) => { main = mustReplace(main, before, after, "Release 24 focus retention"); };
+  replace('        if (nativeOnlyFDown) console.log("[widget-window] F up; native widget rectangles pass input through");\n        stopNativeOnlyPointer();',
+    `        if (nativeOnlyFDown) console.log("[widget-window] F up; releasing unclaimed widget input");
+        nativeOnlyFDown = false;
+        nativeWidgetFocus?.releaseKey();
+        releaseNativeWidgetInput();`);
+  replace('    if (action === "edit-journal" && nativeOnlyWidgetMode() && id === "notepad") {',
+    `    if (action === "end-journal-edit" && nativeOnlyWidgetMode() && id === "notepad") {
+      widgetWindowPreview.windows.get(id)?.endKeyboardEdit?.();
+      return null;
+    }
+    if (action === "edit-journal" && nativeOnlyWidgetMode() && id === "notepad") {`);
+  replace('      if (!overlayEnabled || nativeOnlyFDown || (source === "uiohook" && evdevInteractController?.authoritative)) return;',
+    `      if (!overlayEnabled || nativeOnlyFDown || widgetWindowPreview?.state("notepad")?.keyboardEditing
+          || (source === "uiohook" && evdevInteractController?.authoritative)) return;`);
+  replace('  const finish = (returnFocus = false) => {', `  let activationKeyHeld = nativeOnlyFDown;
+  let boundaryTimer;
+  let seenFocus = false;
+  const finish = (returnFocus = false) => {`);
+  replace('    entry.keyboardEditing = false;\n    win.removeListener("blur", blur);',
+    '    entry.keyboardEditing = false;\n    entry.endKeyboardEdit = null;\n    clearInterval(boundaryTimer);\n    widgetWindowPreview.refreshNativeInput("notepad");\n    widgetWindowPreview.sendState("notepad");\n    win.removeListener("blur", blur);');
+  replace('  const escape = (event, input) => {\n    if (input.type !== "keyDown" || input.key !== "Escape") return;',
+    `  const escape = (event, input) => {
+    if (input.code === "KeyF") {
+      if (input.type === "keyUp") activationKeyHeld = false;
+      if (input.type === "keyDown" && activationKeyHeld) {
+        if (input.isAutoRepeat) { event.preventDefault(); return; }
+        activationKeyHeld = false;
+      }
+    }
+    if (input.type !== "keyDown" || input.key !== "Escape") return;`);
+  replace('  entry.keyboardEditing = true;\n  win.once("blur", blur);',
+    `  entry.keyboardEditing = true;
+  entry.endKeyboardEdit = () => finish(win.isFocused());
+  widgetWindowPreview.sendState("notepad");
+  win.once("blur", blur);`);
+  replace('  setTimeout(() => { if (!win.isDestroyed() && !win.isFocused()) finish(); }, 450).unref?.();',
+    `  boundaryTimer = setInterval(() => {
+    if (win.isDestroyed()) { clearInterval(boundaryTimer); return; }
+    if (!win.isFocused()) return;
+    seenFocus = true;
+    if (nativeWidgetArrangeActive() || !widgetWindowPreview.containsPoint("notepad", screen.getCursorScreenPoint())) {
+      finish(true);
+    }
+  }, 40);
+  boundaryTimer.unref?.();
+  setTimeout(() => { if (!seenFocus && !win.isDestroyed() && !win.isFocused()) finish(); }, 450).unref?.();`);
+  return portWidgetWindowRelease25(main);
+}
+
+export function portWidgetWindowRelease25(main) {
+  const replace = (before, after) => { main = mustReplace(main, before, after, "Release 25 explicit OCR calibration"); };
+  replace(`  const dragId = widgetWindowPreview?.drag?.id;
+  const resizeId = widgetWindowPreview?.resize?.id;
+  if (widgetWindowPreview?.endDrag()) saveResourceOcrOutline(dragId);
+  if (widgetWindowPreview?.endResize()) saveResourceOcrOutline(resizeId);`,
+    `  widgetWindowPreview?.endDrag();
+  widgetWindowPreview?.endResize();`);
+  for (const method of ["Drag", "Resize"]) {
+    replace(`  if (widgetWindowPreview.end${method}(id)) saveResourceOcrOutline(id);`,
+      `  widgetWindowPreview.end${method}(id);`);
+  }
+  replace('Press Shift+F6 and hold F to move or resize it.',
+    'Press Shift+F6 and hold F to adjust it, then use the matching save button in Mining Scanner.');
+  replace(`  const width = Math.min(bounds.width, frame.width);
+  const height = Math.min(bounds.height, frame.height);
+  const left = Math.max(0, Math.min(frame.width - width, bounds.x - frame.x));
+  const top = Math.max(0, Math.min(frame.height - height, bounds.y - frame.y));`,
+    `  const { width, height } = bounds;
+  const left = bounds.x - frame.x;
+  const top = bounds.y - frame.y;
+  if (left < 0 || top < 0 || left + width > frame.width || top + height > frame.height) {
+    return { message: "Keep the entire outline inside the captured game display before saving." };
+  }`);
+  replace('  widgetWindowPreview.setBounds(id, { x: frame.x + left, y: frame.y + top, width, height });\n', '');
+  return portWidgetWindowRelease26(main);
+}
+
+export function portWidgetWindowRelease26(main) {
+  main = mustReplace(main,
+    'function refreshTray() {',
+    `function markNativeWidgetQuit() {
+  const marker = process.env.SC_TRACKER_QUIT_MARKER;
+  if (!marker) return;
+  try { fs.writeFileSync(marker, "quit", { mode: 0o600 }); }
+  catch (error) { console.warn("[quit] unable to mark intentional shutdown:", error); }
+}
+
+function refreshTray() {`,
+    "record intentional quit for the launcher");
+  main = mustReplace(main,
+    '      { label: "Quit ArchVerse", click: () => {',
+    '      { label: "Quit ArchVerse", click: () => {\n          markNativeWidgetQuit();',
+    "record tray quit before Electron shutdown");
+  return mustReplace(main,
+    '  app.on("before-quit", () => {',
+    '  app.on("before-quit", () => {\n    markNativeWidgetQuit();',
+    "record ordinary quit before cleanup");
+}
+
+export function portWidgetWindowRelease28(main) {
+  const setupLoad = '  setupWin.loadURL(`${SETUP_URL}?v=${Date.now()}`);';
+  return mustReplace(main, setupLoad, `  const setupWindow = setupWin;
+  setupWindow.webContents.once("did-finish-load", () => {
+    const { offerHyprlandCardTitleBars } = require("./archverse-hyprland-setup.cjs");
+    offerHyprlandCardTitleBars(setupWindow, dialog).catch((error) => {
+      console.error("[setup] Hyprland title bar prompt failed:", error);
+    });
+  });
+${setupLoad}`, "offer Hyprland card title bar setup");
 }
