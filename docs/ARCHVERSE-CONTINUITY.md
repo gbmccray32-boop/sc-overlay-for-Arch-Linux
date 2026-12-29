@@ -12,6 +12,22 @@ baseline, current target, field result, open problem, or next step changes.
 
 Do not convert one label into another without new evidence.
 
+## Preview 10 local tablet and Twitch field checks
+
+- **iPad2:** Mission Brief opens the Mission & Blueprint Tracker. Safari
+  displayed Latest Missions and Total Collected after the expanded view
+  was fixed to scroll past the blueprint thumbnails.
+- **iPad3:** A tap in Safari changed the exterior light in Star Citizen
+  and the Ship Controls MFD displayed success.
+- **Twitch Chat on Release 31:** Open Twitch launched activation and chat
+  loaded after sign-in. On workspace 2, releasing F preserved text input
+  and moving the pointer off the card returned keyboard focus to the game.
+- **Open issue:** Under the new runner, the overlay falls behind Star
+  Citizen. A live Hyprland snapshot showed the game in a separate
+  workspace and in fullscreen mode, while the floating overlay cards
+  were grouped on another workspace. Same-workspace stacking on the
+  new runner still requires verification.
+
 ## Hauling ship catalog update check
 
 `.github/workflows/ship-catalog-check.yml` runs daily once deployed on the default
