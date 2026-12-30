@@ -2353,7 +2353,7 @@ async function handleRequest(req: import("node:http").IncomingMessage, res: Serv
   const SENSITIVE_GET = new Set([
     // /api/ocr/health names security software running on this PC and how it is failing — a
     // profile of the machine, useless to the owner's OBS and no business of anything on the LAN.
-    "/api/config", "/api/diagnostics", "/api/setup", "/api/ocr/health", "/api/mining/tone", "/api/scfeed/tone",
+    "/api/missions/tablet", "/api/config", "/api/diagnostics", "/api/setup", "/api/ocr/health", "/api/mining/tone", "/api/scfeed/tone",
     // Names the path of the player's global.ini on disk — same class as diagnostics/setup.
     "/api/can-embed", "/api/dev/note", "/api/localization",
   ]);
@@ -2424,6 +2424,27 @@ async function handleRequest(req: import("node:http").IncomingMessage, res: Serv
     // that decides what the ladder is shown.
     locationSignals: () => playerLocation.inputs(hauling.view()),
   })) return;
+
+  // The paired tablet reads the current mission without triggering a community lookup.
+  if (url === "/api/missions/tablet" && req.method === "GET") {
+    const {
+      title, contractKey, missions, completed, giver, generator, missionType, payout, payoutEstimated,
+      facts, itemRewards, pools, totals, whereToGet, otherPools, illegal, rankRequired,
+      rankRequiredName, inferredRank, repBar, reputationGained, reputationLost, ambiguous, eventTrack,
+      patch, build, envIsLive,
+    } = tracker.view();
+    res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    res.end(JSON.stringify({
+      title, contractKey, missions: missions.map(({ title, contractKey }) => ({ title, contractKey })),
+      completed, giver, generator, missionType, payout, payoutEstimated, facts, itemRewards, pools, totals,
+      whereToGet, otherPools, illegal, rankRequired, rankRequiredName, inferredRank, repBar,
+      reputationGained, reputationLost, ambiguous,
+      eventTrack: eventTrack && { name: eventTrack.name, note: eventTrack.note },
+      patch, build, envIsLive,
+      community: contractKey ? communityCache.get(contractKey)?.data ?? null : null,
+    }));
+    return;
+  }
 
   // Current mission/blueprint view (snapshot).
   if (url === "/api/missions" && req.method === "GET") {

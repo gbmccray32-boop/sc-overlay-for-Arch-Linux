@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hauling MFD · ArchVerse</title>
+<style nonce="STYLE_NONCE">
+ARCHVERSE_WINDOW_STYLES
+:root { color-scheme: dark; font: 16px var(--sans); background: var(--menu-bg, #141b22); color: var(--cyan-text); }
+body { max-width: 1080px; margin: auto; padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 30px max(16px, env(safe-area-inset-left)); }
+[hidden] { display: none !important; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+h1 { color: var(--title); margin: 0; font: 700 clamp(24px, 4vw, 36px) "Space Grotesk", var(--sans); }
+h2 { color: var(--title); font-size: 15px; text-transform: uppercase; letter-spacing: .12em; margin: 0 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--divider); }
+h2::before { content: "◆"; color: var(--cyan-bright); margin-right: 8px; }
+h3 { margin: 0 0 8px; font-size: 17px; color: var(--cyan-bright); }
+a, button, select, input { color: var(--cyan-text); background: var(--menu-bg); border: 1px solid var(--divider); border-radius: 6px; padding: 7px 10px; font: inherit; min-height: 42px; box-sizing: border-box; }
+a { display: inline-flex; align-items: center; text-decoration: none; }
+button { cursor: pointer; }
+a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--cyan-bright); outline-offset: 2px; }
+main { display: grid; gap: 12px; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+aside { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; }
+.tablet-window.wpanel { min-width: 0; border: 1px solid var(--divider); border-radius: 12px; padding: 15px; }
+#planner { grid-column: 1 / -1; }
+#options { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+#options label { display: grid; gap: 5px; flex: 1 1 178px; min-width: 0; }
+#options select, #place select { width: 100%; }
+#facts { display: flex; flex-wrap: wrap; gap: 10px 20px; margin: 0 0 12px; }
+dt, #status, .detail { color: var(--cyan-dim); font-size: 14px; }
+dd { margin: 4px 0 0; color: var(--gold); font-weight: 650; }
+.card-row { margin-top: 10px; border-top: 1px solid var(--divider); padding-top: 9px; overflow-wrap: anywhere; }
+.card-row:first-child { margin-top: 0; }
+ol, ul { margin: 7px 0 0; padding-left: 20px; }
+li { margin-block: 4px; overflow-wrap: anywhere; }
+.stop { margin-bottom: 12px; }
+summary { cursor: pointer; min-height: 38px; }
+.contract-controls, #place { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.contract-controls input[type="checkbox"] { min-height: 20px; width: 20px; vertical-align: middle; accent-color: var(--cyan); }
+.contract-controls input[type="number"] { width: 7em; }
+#place input { flex: 1 1 140px; min-width: 0; }
+#result { min-height: 1.25em; margin: 8px 0 0; }
+@media (max-width: 690px) { main { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<script src="/hauling.js" defer></script>
+</head>
+<body>
+<header><h1>Hauling MFD</h1><a href="/">← Mining &amp; Salvage MFD</a></header>
+<p id="status" role="status">Connecting to ArchVerse…</p>
+<main id="dashboard" hidden>
+  <article id="planner" class="tablet-window wpanel">
+    <h2>Cargo plan</h2>
+    <dl id="facts"></dl>
+    <form id="options">
+      <label>Cargo ship <select id="ship"><option value="">Use desktop ship or auto-detect</option></select></label>
+      <label>Starting point <select id="start"><option value="">Auto-detect</option></select></label>
+      <label>Route priority <select id="objective"><option value="auec-per-hour">Best earnings per hour</option><option value="fewest-stops">Fewest stops</option></select></label>
+      <button type="submit">Apply to route</button>
+    </form>
+  </article>
+  <article class="tablet-window wpanel">
+    <h2>Pickup &amp; delivery route</h2>
+    <div id="route"></div>
+    <div id="unrouted"></div>
+  </article>
+  <aside>
+    <article class="tablet-window wpanel"><h2>Contracts</h2><div id="contracts"></div></article>
+    <article class="tablet-window wpanel"><h2>Cargo hold</h2><div id="cargo"></div></article>
+    <article id="trade-panel" class="tablet-window wpanel" hidden><h2>Planned commodity runs</h2><ul id="buys"></ul></article>
+    <article id="places-panel" class="tablet-window wpanel" hidden>
+      <h2>Shared stop names</h2>
+      <form id="place">
+        <label for="place-id">Stop</label><select id="place-id"></select>
+        <input id="place-name" aria-label="Stop name" placeholder="Enter a stop name" maxlength="80">
+        <button type="submit">Save name</button>
+      </form>
+      <p id="result" role="status"></p>
+    </article>
+  </aside>
+</main>
+</body>
+</html>

@@ -1,0 +1,10 @@
+# Local model imports and tablet profiles.
+*.glb
+!/player.glb
+*.gltf
+*.blend
+ship-models/
+custom-ship-models/
+ship-turntables/
+player-models/
+state/

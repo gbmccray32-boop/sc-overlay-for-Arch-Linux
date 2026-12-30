@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>ArchVerse Tablet</title>
+<style nonce="STYLE_NONCE">
+  :root { --strip: repeating-linear-gradient(90deg, rgba(var(--accent-rgb), .32) 0 3px, transparent 3px 8px); }
+  ARCHVERSE_WINDOW_STYLES
+  :root[data-theme] #cards { --cockpit-background: var(--menu-bg); --cockpit-ink: var(--cyan-text); }
+  #manufacturer-theme[aria-pressed="true"] { outline: 2px solid var(--cyan, #9fe2cb); outline-offset: 2px; }
+  :root { color-scheme: dark; font: 17px var(--sans); background: var(--menu-bg, #10171e); color: var(--cyan-text); }
+  body { max-width: 1100px; margin: 0 auto; padding: max(24px, env(safe-area-inset-top)) clamp(20px, 5vw, 60px) 32px; }
+  [hidden] { display: none !important; }
+  header { display: flex; justify-content: space-between; align-items: baseline; gap: 18px; flex-wrap: wrap; margin-bottom: 24px; }
+  h1 { margin: 0; color: var(--title, var(--cyan-text)); font-family: "Space Grotesk", var(--sans); font-size: clamp(25px, 4vw, 36px); }
+  h2 { margin: 0 0 13px; font-size: 16px; color: #a5bed0; font-weight: 600; }
+  #status { color: #9fe2cb; margin: 0; }
+  #cards { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  article, form { padding: 22px; }
+  article p { margin: 0 0 10px; overflow-wrap: anywhere; }
+  article p:first-of-type { font-weight: 650; font-size: 22px; }
+  #activity-options { margin: 0 0 18px; }
+  #activity-options summary { cursor: pointer; padding: 9px 0; }
+  #activity-options .settings { display: flex; gap: 10px 16px; flex-wrap: wrap; align-items: center; padding: 8px 0; }
+  #activity-options select, #preset { padding: 6px; max-width: 220px; font: inherit; }
+  #cards.designed > article.instrument { display: grid; place-content: center; text-align: center; padding: 6px; container-type: inline-size; }
+  .instrument h2 { margin: 0 0 8px; font-size: clamp(11px, 7cqi, 19px); letter-spacing: .04em; }
+  .instrument-readout { display: grid; gap: 5px; justify-items: center; }
+  .instrument-readout strong { font-size: clamp(16px, 15cqi, 50px); line-height: 1.1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .instrument-readout meter { width: min(95%, 240px); min-width: 48px; height: 18px; }
+  .instrument-readout[data-signal="active"] strong { border-bottom: 3px solid #a3e4cf; }
+  .instrument-readout[data-signal="transition"] strong { border-bottom: 3px solid #ffce83; }
+  .instrument-readout[data-signal="warning"] strong { border-bottom: 3px solid #ff8478; }
+  .instrument[data-instrument="breathable"] strong { font-size: clamp(11px, 10cqi, 30px); }
+  #location-context, #flight-context { font-size: 14px; }
+  #locationPanel p { margin-bottom: 4px; }
+  #mission-tracker-heading { display: none; }
+  .focus-panel #mission-tracker-heading { display: block; }
+  .focus-panel #mission-tile-heading, .focus-panel #open-mission-tracker,
+  .focus-panel[data-tracker-present] > :is(#contract, #objective, #progress, #timer) { display: none; }
+  [data-panel="contract"]:not(.focus-panel) #mission-tile-heading { padding-inline-end: 26px; }
+  #open-mission-tracker {
+    position: absolute; inset: 0; z-index: 5; width: 100%; min-height: 0; padding: inherit;
+    border: 0; border-radius: inherit; background: transparent; color: var(--cyan-bright);
+    display: flex; justify-content: flex-end; align-items: flex-start; cursor: pointer;
+    font-size: clamp(13px, 2vw, 20px);
+  }
+  #open-mission-tracker:focus-visible { outline: 2px solid var(--cyan-bright); outline-offset: -3px; }
+  .focus-panel #mission-brief { margin-top: 14px; }
+  .flight-path-angle { font: 650 clamp(8px, 1.15vw, 13px) var(--mono); color: var(--cyan-dim); }
+  #mission-brief h3 { margin: 20px 0 8px; }
+  #mission-brief h4 { margin-bottom: 4px; }
+  #mission-brief dl { margin: 0; }
+  #mission-brief dd { font-size: 16px; }
+  #mission-brief ul { margin: 8px 0; padding-inline-start: 22px; }
+  #mission-brief li { margin: 5px 0; }
+  #mission-brief small { display: block; margin-top: 16px; }
+  #mission-brief-status { font-size: 14px; }
+  #mission-brief-status:empty { display: none; }
+  .tracker-activity { display: grid; gap: 18px; color: var(--cyan-text); }
+  #mission-brief .tracker-activity h3 {
+    margin: 0 0 8px; padding-bottom: 5px; border-bottom: 1px solid var(--border);
+    font: 700 12px var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--cyan-dim);
+  }
+  .tracker-activity .ss { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .tracker-activity .ss-rates { margin-top: 8px; }
+  .tracker-activity .ss-n { font: 650 clamp(17px, 2.5vw, 24px) var(--mono); color: var(--cyan-bright); }
+  .tracker-activity .ss-rates .ss-n { font-size: clamp(14px, 2vw, 19px); }
+  .tracker-activity :is(.ss-n.gold, .ra-val, .fc-num) { color: var(--gold); }
+  .tracker-activity .ss-n.green { color: var(--green, #7fd6a8); }
+  .tracker-activity .ss-pace { margin-inline-start: 4px; font-size: .66em; opacity: .72; }
+  .tracker-activity .ss-l {
+    margin-top: 2px; font: 700 10px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--faint);
+  }
+  .tracker-activity .bt-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 100px), 1fr)); gap: 10px 8px; }
+  .tracker-activity .bt { display: grid; align-content: start; gap: 3px; min-width: 0; margin: 0; }
+  .tracker-activity .bt-art {
+    height: clamp(78px, 14vw, 130px); display: grid; place-items: center; overflow: hidden;
+    background: rgba(var(--accent-rgb), .10); border: 1px solid var(--border); border-radius: 4px;
+  }
+  .tracker-activity .bt-i { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+  .tracker-activity .bt-n { font-size: 13px; overflow-wrap: anywhere; }
+  .tracker-activity :is(.bt-w, .ra-date) { font: 11px var(--mono); color: var(--cyan-dim); }
+  .tracker-activity .bt-none { color: var(--cyan-dim); opacity: .5; }
+  #mission-brief .tracker-activity .ra-list { list-style: none; margin: 0; padding: 0; }
+  #mission-brief .tracker-activity .ra-list li { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 4px 0; }
+  .tracker-activity .ra-glyph { color: var(--cyan); font-size: 8px; }
+  .tracker-activity .ra-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+  .tracker-activity .ra-val { font: 12px var(--mono); }
+  .tracker-activity .ra-date { text-align: end; }
+  .tracker-activity .ra-empty { color: var(--faint); font-size: 13px; }
+  .tracker-activity .fc-num { font: 700 26px var(--mono); }
+  .tracker-contract { margin-top: 18px; padding-top: 10px; border-top: 1px solid var(--border); }
+  .tracker-contract summary { cursor: pointer; color: var(--cyan-bright); }
+  .expand-panel { float: right; padding: 3px 9px; min-height: 32px; margin: 0 0 6px 6px; font-size: 13px; }
+  #cards.focused { display: block; min-height: 45vh; }
+  #cards.focused > :not(.focus-panel) { display: none !important; }
+  #cards.focused > .focus-panel { position: relative; inset: auto !important; width: 100% !important; height: auto !important; opacity: 1 !important; min-height: 45vh; }
+  #cards.designed { display: block; position: relative; background-position: center; background-size: cover; border-radius: 10px; }
+  /* The preset canvas clips tiles in the cockpit. Expanded panels grow with the page. */
+  #cards.designed:not(.focused) { aspect-ratio: 4 / 3; overflow: hidden; }
+  #cards.designed > article, #cards.designed > button { position: absolute; box-sizing: border-box; background-position: center; background-size: 100% 100%; }
+  #cards.designed > article { padding: clamp(6px, 1.3vw, 18px); }
+  #cards.designed:not(.focused) > article { overflow: auto; }
+  #cards.designed > article p:first-of-type { font-size: clamp(14px, 2.2vw, 22px); }
+  #hud-shell.mfd {
+    --mfd-accent: var(--cyan-bright);
+    --mfd-edge: var(--cyan);
+    color: var(--mfd-accent);
+  }
+  #cards.flight-mfd > .instrument {
+    display: grid; align-content: center; justify-content: stretch;
+    padding: clamp(3px, .9vw, 12px);
+  }
+  #hud-shell.mfd h2 {
+    font-size: clamp(8px, 1.45vw, 14px);
+    text-transform: uppercase;
+    letter-spacing: .10em;
+    margin: 0 0 5px;
+  }
+  #hud-shell.mfd .instrument-readout strong {
+    font: 700 clamp(11px, 9cqi, 43px) var(--mono);
+    line-height: 1;
+  }
+  #cards.flight-mfd [data-instrument="heading"] strong { font-size: clamp(15px, 10cqi, 48px); }
+  #hud-shell.mfd [data-signal="warning"] strong { color: var(--red, #ff8478); border: 0; }
+  #cards.flight-mfd [data-instrument="shields"] .instrument-readout { gap: 1px; }
+  #cards.flight-mfd [data-instrument="shields"] .instrument-readout strong {
+    font-size: clamp(10px, 5cqi, 25px);
+  }
+  .shield-display-stack { position: relative; width: min(96%, 15vw, 235px); }
+  .shield-display { display: block; width: 100%; height: auto; color: var(--mfd-accent); }
+  .shield-hull-layer {
+    position: absolute;
+    inset: 50% auto auto 50%;
+    translate: -50% -50%;
+    width: 37.2727%;
+    height: auto;
+    opacity: .64;
+    pointer-events: none;
+  }
+  .shield-hull-layer.tracking { transition: transform 65ms linear; }
+  @media (prefers-reduced-motion: reduce) {
+    .shield-hull-layer.tracking { transition: none; }
+  }
+  #cards.flight-mfd > .primary-shields {
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    padding: clamp(4px, 1.1vw, 16px);
+  }
+  .primary-shields > .instrument-readout { align-self: stretch; align-content: center; min-height: 0; }
+  .primary-shields .shield-display-stack { width: min(95%, 47.52vw, 640px); }
+  #cards.flight-mfd .primary-shields .shield-ship-name {
+    font: 650 clamp(9px, 1.6vw, 22px) system-ui, sans-serif;
+    margin: 3px 0;
+  }
+  #mfd-navigation, .shield-flight-stats, #mfd-systems dl {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 70px), 1fr));
+    gap: 2px;
+    border-top: 1px solid var(--mfd-edge);
+    margin: 4px 0 0;
+    padding-top: clamp(2px, .7vw, 9px);
+  }
+  .shield-flight-stats { grid-template-columns: repeat(var(--system-columns, 4), minmax(0, 1fr)); }
+  :is(#mfd-navigation, .shield-flight-stats, #mfd-systems dl) dt { font-size: clamp(8px, 1.25vw, 14px); }
+  :is(#mfd-navigation, .shield-flight-stats, #mfd-systems dl) dd {
+    margin: 3px 0 0; overflow-wrap: anywhere; font: 650 clamp(11px, 1.65vw, 17px) var(--mono);
+    color: var(--gold);
+  }
+  #cards.flight-mfd :is(#mfd-navigation, .shield-flight-stats) strong {
+    font-size: clamp(11px, 1.65vw, 18px);
+  }
+  :is(#mfd-navigation, .shield-flight-stats, #mfd-systems dl) meter { display: none; }
+  #mfd-systems { margin-top: 8px; }
+  #hud-shell:has(#cards.focused) > #mfd-systems { display: none; }
+  .heading-tape, .segmented-gauge {
+    width: min(95%, 440px);
+    color: var(--mfd-accent);
+    display: grid;
+    gap: 3px;
+  }
+  .heading-tape { grid-template-columns: repeat(5, 1fr); text-align: center; }
+  .heading-tape span {
+    border-top: 1px solid var(--mfd-edge);
+    padding-top: 3px;
+    font: 600 clamp(8px, 3.6cqi, 13px) ui-monospace, monospace;
+  }
+  .heading-tape span:nth-child(3) { border-top-width: 3px; padding-top: 1px; }
+  .segmented-gauge { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .segmented-gauge i { height: clamp(3px, 3cqi, 11px); border: 1px solid var(--mfd-edge); }
+  .segmented-gauge i.lit { background: currentColor; }
+  [data-signal="warning"] .segmented-gauge { color: var(--red, #ff8478); }
+  #hud-shell.mfd #cards > button {
+    color: var(--mfd-accent);
+    font: 700 clamp(10px, 1.6vw, 16px) ui-monospace, monospace;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+  }
+  #cards.flight-mfd [data-panel="location"] > .expand-panel,
+  #cards.flight-mfd [data-panel="ship"] > .expand-panel { display: none; }
+  #cards.designed > button { min-height: 0; overflow-wrap: anywhere; line-height: 1.08; text-shadow: 0 1px 4px #000; }
+  #shipPanel:not([data-width]), article[data-width="full"] { grid-column: 1 / -1; }
+  dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 16px; margin: 18px 0 0; }
+  #keep-awake[aria-pressed="true"] { outline: 2px solid #9fe2cb; outline-offset: 2px; }
+  #wake-status { color: #a5bed0; font-size: 14px; }
+  dt { color: #a5bed0; font-size: 14px; }
+  dd { margin: 4px 0 0; font-size: 22px; font-variant-numeric: tabular-nums; }
+  form { max-width: 450px; }
+  input, button { box-sizing: border-box; min-height: 48px; border: 1px solid #648698; border-radius: 6px; font: inherit; padding: 10px; }
+  input { display: block; width: 100%; margin: 10px 0; background: #10171e; color: #eef5fa; }
+  button { background: #a3e4cf; color: #102320; font-weight: 650; }
+  #player-panel { margin-top: 16px; }
+  #cards #player-panel { margin-top: 0; }
+  .player-suit-content { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(0, 2fr); gap: 10px; align-items: center; }
+  .player-suit-model { text-align: center; min-width: 0; }
+  .player-model { display: block; width: min(100%, 146px); max-height: 220px; object-fit: contain; height: auto; margin: auto; touch-action: pan-y; cursor: grab; }
+  #player-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 105px), 1fr)); gap: 6px; }
+  #player-stats > .instrument { padding: 5px; text-align: center; border-radius: 5px; min-width: 0; background-size: 100% 100%; }
+  #player-stats h2 { font-size: clamp(9px, 1.3vw, 13px); margin: 0 0 4px; }
+  #player-stats strong { font-size: clamp(10px, 2vw, 21px); }
+  #player-stats meter { height: 12px; min-width: 0; }
+  #hud-shell.on-foot-mfd .player-suit-content {
+    grid-template-columns: minmax(70px, 1fr) minmax(0, 3fr);
+    gap: clamp(6px, 1.15vw, 14px);
+  }
+  #hud-shell.on-foot-mfd #player-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #hud-shell.on-foot-mfd #player-stats > .instrument {
+    display: grid; align-content: center; min-height: 53px; padding: 5px;
+  }
+  #hud-shell.on-foot-mfd #player-stats h2 { font-size: clamp(8px, 1.15vw, 13px); }
+  #hud-shell.on-foot-mfd #player-stats strong { font-size: clamp(11px, 1.75vw, 22px); }
+  #hud-shell.on-foot-mfd #player-stats .segmented-gauge { gap: 2px; }
+  #hud-shell.on-foot-mfd #player-stats .segmented-gauge i { height: clamp(3px, .55vw, 7px); }
+  #hud-shell.on-foot-mfd #player-armor-label {
+    display: flex; gap: 8px; align-items: center; margin-bottom: 8px;
+    font-size: clamp(10px, 1.4vw, 14px);
+  }
+  #hud-shell.on-foot-mfd #player-armor { max-width: 70%; padding: 3px; font: inherit; }
+  @media (max-width: 650px) {
+    #hud-shell.on-foot-mfd #player-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  #player-outfit-dialog { position: fixed; padding: 22px; }
+  #player-outfit-dialog::backdrop { background: #10171eaa; }
+  footer { margin-top: 25px; color: #a5bed0; font-size: 13px; }
+  footer .model-credit { display: block; margin-top: 6px; font-size: inherit; }
+  footer .model-credit a { color: var(--cyan-bright); text-underline-offset: .18em; }
+  .tablet-window {
+    position: relative;
+    isolation: isolate;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--cyan-text);
+    --panel-blur: 3px;
+  }
+  .tablet-window.wpanel::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(180deg, var(--sheen), transparent 36%);
+  }
+  .tablet-window.wpanel[data-window-image] {
+    background-image: var(--window-image);
+    background-position: center;
+    background-size: 100% 100%;
+  }
+  :root:not([data-theme]) .tablet-window.wpanel[data-custom-fill]:not([data-window-image]) {
+    background: linear-gradient(180deg, var(--window-fill),
+      color-mix(in srgb, var(--window-fill) 76%, black));
+  }
+  .tablet-window h2 {
+    color: var(--title, var(--cyan-text));
+    font-weight: 700; text-transform: uppercase; letter-spacing: .16em;
+    overflow-wrap: anywhere;
+  }
+  .tablet-window h2::before {
+    content: ""; display: inline-block; width: .48em; height: .48em; margin-inline: .15em .72em;
+    vertical-align: .15em; transform: rotate(45deg); background: var(--cyan-bright);
+    box-shadow: 0 0 8px var(--cyan);
+  }
+  article.tablet-window:not(.instrument) > h2 {
+    border-bottom: 1px solid var(--divider);
+    padding-bottom: .42em;
+  }
+  .tablet-window :is(dt, label), #status, #wake-status, footer { color: var(--cyan-dim); }
+  .tablet-window .instrument-readout { accent-color: var(--cyan); }
+  .tablet-window .instrument-readout strong, #shipPanel dd { color: var(--gold); }
+  .tablet-window .instrument-readout[data-signal="warning"] strong { color: var(--red); }
+  .tablet-window .instrument-readout[data-signal="transition"] strong { color: var(--amber); }
+  .tablet-window .instrument-readout[data-signal="active"] strong { color: var(--green); }
+  button, input, select {
+    background-color: var(--menu-bg); color: var(--cyan-text); border: 1px solid var(--border);
+  }
+  button[aria-pressed="true"], button:focus-visible, select:focus-visible { outline-color: var(--cyan-bright); }
+  #hud-shell {
+    box-sizing: border-box; padding: 7px;
+    --panel-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .08),
+      0 8px 34px rgba(0, 0, 0, .45), 0 0 30px rgba(var(--accent-rgb), .16);
+  }
+  #hud-shell[hidden] { display: none; }
+  #hud-shell:has(.brandtab:not([hidden])) { margin-top: 49px; }
+  #hud-shell > :is(.tape, .bolt, .corner) { z-index: 5; }
+  .brandtab {
+    position: absolute; top: -44px; left: 16px; height: 46px; box-sizing: border-box; z-index: 2;
+    display: flex; align-items: center; padding: 5px 14px 3px; pointer-events: none;
+    background: var(--panel-top); border: 1px solid var(--border); border-bottom: 0;
+    border-radius: 9px 9px 0 0; backdrop-filter: blur(3px);
+    box-shadow: 0 -3px 12px rgba(0, 0, 0, .28);
+  }
+  .brandtab img { height: 100%; width: auto; max-width: min(180px, 45vw); object-fit: contain; opacity: .95; }
+  .hud-strip { display: block; height: 4px; margin: 2px 4px 6px; background: var(--strip); border-radius: 2px; }
+  #cards.designed > :is(article, button).tablet-window { border-radius: 12px; }
+  #player-stats > .tablet-window { border-radius: 5px; }
+  .preview-edit-layer { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
+  .preview-edit-layer.snap-grid {
+    background-image: linear-gradient(to right, #deedf33b 1px, transparent 1px),
+      linear-gradient(to bottom, #deedf33b 1px, transparent 1px);
+    background-size: 5% 5%;
+  }
+  .preview-edit-box { position: absolute; box-sizing: border-box; border-radius: 12px; }
+  .preview-edit-box[data-selected] { z-index: 1; }
+  .preview-edit-box:is(:hover, [data-selected]) {
+    outline: 2px solid var(--cyan-bright); outline-offset: -2px;
+  }
+  .preview-edit-box > [data-preview-handle] {
+    position: absolute; pointer-events: auto; touch-action: none; user-select: none;
+  }
+  [data-preview-handle="move"] { inset: 0; cursor: grab; }
+  [data-preview-handle="resize"] {
+    right: 1px; bottom: 1px; display: grid; place-items: center; width: 28px; height: 28px;
+    border-radius: 5px 0 10px 0; border: 1px solid var(--border);
+    color: var(--cyan-bright); background: var(--menu-bg);
+    font: 700 17px var(--sans); cursor: nwse-resize;
+  }
+  .preview-edit-layer[data-dragging] { pointer-events: auto; cursor: grabbing; }
+  .preview-edit-layer[data-dragging="resize"] { cursor: nwse-resize; }
+  @media (max-width: 600px) {
+    #cards { grid-template-columns: 1fr; }
+    #hud-shell > .tape.tr { right: -14px; }
+    #hud-shell > .tape.bl { left: -16px; }
+  }
+</style>
+<script src="/instruments.js" defer></script>
+<script src="/mission-brief.js" defer></script>
+<script src="/player.js" defer></script>
+<script src="/tablet.js" defer></script>
+</head>
+<body>
+<header><h1>ArchVerse Tablet</h1><label id="preset-control" hidden>Cockpit <select id="preset"><option value="foot">On Foot MFD</option><option value="flight-mfd">Flight MFD</option></select></label><button id="manufacturer-theme" type="button" aria-pressed="false" hidden>Follow ship theme</button><span id="manufacturer-status" role="status" hidden></span><button id="keep-awake" type="button" aria-pressed="false" hidden>Keep screen awake</button><span id="wake-status" role="status" hidden></span><button id="back" hidden>Back to cockpit</button><p id="status" role="status">Connecting…</p></header>
+<details id="activity-options" hidden>
+  <summary>Activity presets <span id="activity-status"></span></summary>
+  <div class="settings">
+    <label>On foot <select id="activity-foot"></select></label>
+    <label>Flying <select id="activity-flight"></select></label>
+    <label>Mining &amp; salvage <select id="activity-mining"></select></label>
+    <button id="follow-activity" type="button" disabled>Follow activity</button>
+  </div>
+</details>
+<form id="pairing" class="tablet-window wpanel" hidden>
+  <label for="key">Pairing key from ArchVerse on your PC</label>
+  <input id="key" type="password" required maxlength="128" autocomplete="off" autocapitalize="none" spellcheck="false">
+  <button>Pair iPad</button>
+  <p id="pairError" role="alert"></p>
+</form>
+<div id="hud-shell" class="tablet-window wpanel flair" hidden>
+  <div id="hud-brand" class="brandtab" aria-hidden="true" hidden><img alt=""></div>
+  <span class="hud-strip" aria-hidden="true"></span>
+  <img class="tape tr" alt="" src="/tape-tl.webp">
+  <img class="tape bl" alt="" src="/tape-br.webp">
+  <img class="bolt tr" alt="" src="/anvil-bolt-tl.webp">
+  <img class="bolt bl" alt="" src="/anvil-screw-br.webp">
+  <span class="corner tr" aria-hidden="true"></span>
+  <span class="corner bl" aria-hidden="true"></span>
+<main id="cards" hidden>
+  <article class="tablet-window wpanel" data-panel="contract"><h2 id="mission-tile-heading">Tracked contract</h2><h2 id="mission-tracker-heading">Mission &amp; Blueprint Tracker</h2><button id="open-mission-tracker" type="button" aria-label="Open Mission Tracker" title="Open Mission Tracker"><span aria-hidden="true">↗</span></button><p id="contract">—</p><p id="objective"></p><p id="progress"></p><p id="timer"></p><div id="mission-brief" hidden><p id="mission-brief-status" role="status"></p><div id="mission-brief-details"></div></div></article>
+  <article class="tablet-window wpanel" id="locationPanel" data-panel="location"><h2>Location</h2><p id="location">—</p><p id="location-context" hidden></p><p id="flight-context" hidden></p><dl id="mfd-navigation" hidden></dl></article>
+  <article class="tablet-window wpanel" id="shipPanel" data-panel="ship"><h2>Ship status</h2><p id="ship">—</p>
+    <dl id="instruments" hidden>
+      <div><dt>Speed</dt><dd id="speed">—</dd></div><div><dt>Hull</dt><dd id="health">—</dd></div>
+      <div><dt>Shields</dt><dd id="shields">—</dd></div><div><dt>Hydrogen</dt><dd id="hydrogen">—</dd></div>
+      <div><dt>Quantum fuel</dt><dd id="quantum">—</dd></div><div><dt>Gear</dt><dd id="gear">—</dd></div>
+      <div><dt>Master mode</dt><dd id="mode">—</dd></div>
+    </dl>
+  </article>
+</main>
+<article class="tablet-window wpanel" id="mfd-systems" hidden><h2>Ship systems</h2><p id="mfd-ship-name"></p><dl></dl></article>
+<article class="tablet-window wpanel" id="player-panel" hidden>
+  <h2>Player suit</h2>
+  <label id="player-armor-label" hidden>Armor set <select id="player-armor"></select></label>
+  <div class="player-suit-content">
+  <div class="player-suit-model">
+  <canvas class="player-model" id="player-model" width="300" height="480" tabindex="0"
+    aria-label="Standing player suit. Tap or press Enter for the outfit name. Drag or use the arrow keys to rotate."></canvas>
+  <button type="button" data-player-motion hidden>Play animation</button>
+  <small data-player-message>Loading player model…</small>
+  </div>
+  <div id="player-stats" aria-label="On-foot telemetry"></div>
+  </div>
+</article>
+</div>
+<dialog class="tablet-window wpanel" id="player-outfit-dialog" aria-labelledby="player-outfit-name">
+  <h2 id="player-outfit-name"></h2>
+  <button id="player-outfit-close" type="button">Close</button>
+</dialog>
+<footer>
+  <div>Independent Star Citizen companion. Neither endorsed nor supported by RSI or Cloud Imperium Games.</div>
+  <small class="model-credit shield-model-credit" id="ship-model-credit" hidden></small>
+  <div id="player-model-credit-row" hidden>
+    <small class="model-credit" id="player-model-credit" hidden></small>
+  </div>
+</footer>
+</body>
+</html>

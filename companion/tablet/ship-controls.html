@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ship Controls MFD · ArchVerse</title>
+<style nonce="STYLE_NONCE">
+ARCHVERSE_WINDOW_STYLES
+:root { color-scheme: dark; font: 16px var(--sans); background: var(--menu-bg, #141b22); color: var(--cyan-text); }
+body { max-width: 1080px; margin: auto; padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 26px max(16px, env(safe-area-inset-left)); }
+[hidden] { display: none !important; }
+header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+h1 { color: var(--title); font: 700 clamp(24px, 4vw, 34px) "Space Grotesk", var(--sans); margin: 0; }
+h2 { color: var(--title); font-size: 15px; text-transform: uppercase; letter-spacing: .1em; margin: 0 0 12px; border-bottom: 1px solid var(--divider); padding-bottom: 8px; }
+h2::before { content: "◆"; color: var(--cyan-bright); margin-right: .4em; }
+button, input { font: inherit; min-height: 44px; border-radius: 6px; border: 1px solid var(--divider); padding: 7px 12px; }
+button { color: var(--cyan-text); background: var(--menu-bg); cursor: pointer; }
+button:disabled { opacity: .53; cursor: default; }
+button[aria-pressed="true"] { color: var(--gold); border-color: var(--gold); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan-bright); outline-offset: 2px; }
+.tablet-window.wpanel { position: relative; border: 1px solid var(--divider); border-radius: 12px; padding: 15px; --panel-blur: 3px; }
+#controls { display: grid; gap: 12px; }
+#catalog { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#catalog nav { display: flex; gap: 7px; flex-wrap: wrap; grid-column: 1 / -1; }
+#catalog article { grid-column: 1 / -1; }
+.action-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr)); }
+#readouts { display: grid; gap: 8px 18px; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); margin: 12px 0 0; }
+#readouts dt, #status { color: var(--cyan-dim); font-size: 14px; }
+#readouts dd { margin: 3px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+#ship { margin: 0; font-size: 24px; color: var(--gold); overflow-wrap: anywhere; }
+#result { min-height: 1.4em; margin: 0; }
+#pairing p, #status { margin-bottom: 0; }
+#key { max-width: 100%; }
+</style>
+<script src="/ship-controls.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>Ship Controls MFD</h1>
+  <button id="arm" type="button" aria-pressed="false" hidden>Arm controls</button>
+</header>
+<p id="status" role="status">Connecting…</p>
+<form id="pairing" class="tablet-window wpanel" hidden>
+  <label for="key">iPad3 pairing key from ArchVerse on your PC</label>
+  <input id="key" type="password" required maxlength="128" autocomplete="off" autocapitalize="none" spellcheck="false">
+  <button type="submit">Pair iPad3</button>
+  <p id="pair-error" role="alert"></p>
+</form>
+<main id="controls" hidden>
+  <article class="tablet-window wpanel">
+    <h2>Ship status</h2>
+    <p id="ship">—</p>
+    <dl id="readouts"></dl>
+  </article>
+  <section id="catalog" aria-label="Ship controls">
+    <nav id="groups" aria-label="Control groups"></nav>
+    <article id="actions" class="tablet-window wpanel" hidden>
+      <h2 id="group-name"></h2>
+      <div class="action-grid" id="buttons"></div>
+    </article>
+  </section>
+  <p id="result" role="status"></p>
+</main>
+</body>
+</html>

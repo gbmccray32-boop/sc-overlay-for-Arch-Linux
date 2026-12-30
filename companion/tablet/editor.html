@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArchVerse Tablet Designer</title>
+<style>
+:root{color-scheme:dark;font:15px system-ui,sans-serif;background:#10171e;color:#eef5fa}
+body{max-width:1300px;margin:auto;padding:16px 20px 30px}
+[hidden]{display:none!important}
+header{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+h1{font-size:25px;margin:0 auto 0 0}
+h2{font-size:16px;margin:0 0 10px}
+button,input,select{font:inherit;background:#10171e;color:inherit;border:1px solid #608095;border-radius:6px;padding:7px}
+button{cursor:pointer;min-height:34px}
+#save{background:#a3e4cf;color:#102320;font-weight:650}
+#status{color:#a5bed0;min-height:1.4em;margin:8px 0}
+main{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:14px}
+#canvas{aspect-ratio:4/3;position:relative;overflow:hidden;border:1px solid #456478;border-radius:10px;background-size:cover;background-position:center;isolation:isolate}
+#hud-preview-fit{position:relative;overflow:hidden}
+#hud-preview-frame{display:block;border:0;transform-origin:top left}
+.grid-tools{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:8px}
+#canvas.snap-grid::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;background-image:linear-gradient(to right,#c4efdd50 1px,transparent 1px),linear-gradient(to bottom,#c4efdd50 1px,transparent 1px);background-size:5% 5%}
+.item{position:absolute;box-sizing:border-box;display:grid;place-items:center;border:1px solid #7a98a8;border-radius:8px;overflow:hidden;background-position:center;background-size:100% 100%;touch-action:none;cursor:grab;user-select:none}
+.item span{padding:5px 10px;text-align:center;overflow-wrap:anywhere;text-shadow:0 1px 4px #000}
+.item[aria-selected=true]{outline:2px solid #a3e4cf;z-index:1}
+.item[aria-disabled=true]{opacity:.55}
+.instrument-readout{display:grid;text-align:center;justify-items:center;gap:3px}.instrument-readout strong{font:700 clamp(13px,2vw,28px) system-ui}.instrument-readout meter{width:90%;height:14px}.item:has(.instrument-readout){align-content:center;padding:3px}.item:has(.instrument-readout)>span{font-size:12px;padding:0 4px}
+.resize{position:absolute;right:0;bottom:0;width:24px;height:24px;padding:0;min-height:0;border-radius:6px 0 0 0;cursor:nwse-resize;touch-action:none}
+aside{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:12px;align-content:start}
+section{background:#192632;border:1px solid #365060;border-radius:9px;padding:10px}
+label{display:flex;align-items:center;justify-content:space-between;gap:5px;margin:6px 0}
+label input:not([type=color]):not([type=checkbox]),select{min-width:0;max-width:65%}
+#search,#filter,#upload{display:block;box-sizing:border-box;width:100%;margin:6px 0}
+#assets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;max-height:240px;overflow:auto}
+.asset{padding:4px;font-size:12px}.asset img{display:block;width:100%;height:38px;object-fit:contain;margin-bottom:4px}
+.geometry{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}.geometry input{width:3.5em}
+#armor-set-list{padding-left:20px}
+#armor-set-list li{margin:8px 0;overflow-wrap:anywhere}
+#armor-set-list span{display:block;margin-bottom:4px}
+#armor-set-list button + button{margin-left:5px}
+footer .model-credit{display:block;margin-top:18px;color:#a5bed0;font-size:13px}
+#armor-builder-fields{margin:0;padding:0;border:0;min-width:0}
+#outfit-model{display:block;width:120px;height:auto;margin:auto;touch-action:pan-y;cursor:grab}
+@media(max-width:690px){main{grid-template-columns:1fr}}
+.gear-catalog { margin-top:12px; }
+.gear-catalog label { margin-top:8px; }
+#gear-results { display:grid; gap:8px; max-height:380px; overflow:auto; margin:8px 0; }
+.gear-card { display:grid; grid-template-columns:58px 1fr; gap:7px; border:1px solid #365060; border-radius:6px; padding:7px; }
+.gear-card img { display:block; width:58px; height:72px; object-fit:contain; }
+.gear-card p { margin:4px 0; font-size:12px; }
+.gear-card a, .gear-catalog a { color:#a3e4cf; }
+</style>
+<script src="/instruments.js" defer></script>
+<script src="/player.js" defer></script>
+<script src="/editor.js" type="module"></script>
+<header><h1>Tablet Designer</h1><label>Cockpit <select id="preset"><option value="foot">On Foot MFD</option><option value="flight-mfd">Flight MFD</option></select></label><button id="duplicate" disabled>Duplicate preset…</button><button id="rename-preset" type="button" disabled>Rename preset…</button><button id="delete-preset" type="button" disabled>Delete preset…</button><button id="add" disabled>Add button</button><label>Instrument <select id="instrument-kind"></select></label><button id="add-instrument" disabled>Add instrument</button><button id="save" disabled>Save to iPad2</button></header>
+<main>
+<div>
+  <div class="grid-tools">
+    <button id="show-hud-preview" type="button" aria-controls="hud-preview" aria-pressed="false" disabled>iPad preview</button>
+    <label><input type="checkbox" id="snap-grid" checked> Snap to grid</label>
+    <button id="fit-grid" type="button" disabled>Fit to grid</button>
+    <label data-preview-tool hidden><input type="checkbox" id="edit-hud-preview" checked> Edit tiles</label>
+    <label data-preview-tool hidden>Ship theme <select id="hud-preview-theme"><option value="current">Follow ship</option><option value="">Mobiglas</option></select></label>
+    <label data-preview-tool hidden>Orientation <select id="hud-preview-orientation"><option value="landscape">Landscape</option><option value="portrait">Portrait</option></select></label>
+  </div>
+  <div id="canvas" aria-label="Editable iPad layout"></div>
+  <div id="hud-preview" hidden>
+    <div id="hud-preview-fit"><iframe id="hud-preview-frame" title="iPad HUD preview"></iframe></div>
+    <p id="hud-preview-status" role="status"></p>
+  </div>
+  <p id="status" role="status">Loading layout…</p>
+</div>
+<aside>
+<section><h2>Selected item</h2>
+<label>Item <select id="item"></select></label>
+<label>Label <input id="label" maxlength="48"></label>
+<label>Fill <input id="color" type="color"></label>
+<label>Text <input id="text" type="color"></label>
+<label>Transparency <input id="transparency" type="range" min="0" max="100" value="0"><output id="transparency-value">0%</output></label>
+<label id="visible-row">Show panel <input id="visible" type="checkbox"></label>
+<label id="target-row" hidden>Toggles <select id="target"><option value="contract">Contract</option><option value="location">Location</option><option value="ship">Ship</option></select></label>
+<label id="action-row" hidden>Button action <select id="action"><option value="toggle">Show or hide panel</option><option value="focus">Expand panel</option></select></label>
+<div class="geometry"><label>X <input id="x" type="number" min="0" max="100"></label><label>Y <input id="y" type="number" min="0" max="100"></label><label>W <input id="w" type="number" min="10" max="100"></label><label>H <input id="h" type="number" min="8" max="100"></label></div>
+<button id="clear">Remove image</button> <button id="remove" hidden>Delete button</button>
+</section>
+<section aria-labelledby="flight-mfd-heading">
+  <h2 id="flight-mfd-heading">Flight MFD</h2>
+  <label>Ship model size <input id="ship-model-size" type="range" min="50" max="200" value="200" disabled>
+    <output id="ship-model-size-value" for="ship-model-size">200%</output></label>
+  <p id="ship-model-size-status" role="status"></p>
+</section>
+<section id="outfit-editor">
+  <h2>Player outfit</h2>
+  <canvas id="outfit-model" width="300" height="480" tabindex="0"
+    aria-label="Standing outfit preview. Drag or use arrow keys to rotate."></canvas>
+  <button type="button" data-player-motion hidden>Play animation</button>
+  <small data-player-message>Loading player model…</small>
+  <form id="armor-builder-form" aria-label="SC Dressing Room outfit">
+    <fieldset id="armor-builder-fields">
+      <label>Body rig <select id="armor-builder-rig" aria-label="Body rig" disabled></select></label>
+      <label>Filter pieces <input id="armor-builder-filter" type="search" placeholder="e.g. SecondWind" disabled></label>
+      <div id="armor-builder-slots"></div>
+      <label>Outfit name <input id="armor-builder-name" maxlength="64" required></label>
+      <button id="armor-builder-save" type="button" disabled>Save outfit to iPad2</button>
+    </fieldset>
+    <p id="armor-builder-status" role="status"></p>
+  </form>
+  <details>
+    <summary>Classic editor outfit and Wiki catalog</summary>
+    <p>Classic outfit styles and Wiki gear may use ArchVerse stand-ins.</p>
+    <label>Helmet <select id="outfit-helmet"></select></label>
+    <label>Armor <select id="outfit-armor"></select></label>
+    <label>Boots <select id="outfit-boots"></select></label>
+    <label>Backpack <select id="outfit-backpack"></select></label>
+    <label>Import SC Dressing Room loadout <input id="import-outfit" type="file" accept=".json,application/json" disabled></label>
+    <ul id="equipped-gear" aria-label="Selected catalog gear"></ul>
+    <details class="gear-catalog" id="gear-catalog">
+      <summary>Browse Star Citizen armor</summary>
+      <label>Gear slot <select id="gear-slot"></select></label>
+      <label>Search <input id="gear-search" type="search" maxlength="80" placeholder="e.g. Aril"></label>
+      <p><a href="https://api.star-citizen.wiki/developers" target="_blank" rel="noopener noreferrer">Data by Star Citizen Wiki</a></p>
+      <p id="gear-status" role="status"></p>
+      <div id="gear-results"></div>
+      <button id="gear-prev" type="button" disabled>Previous</button>
+      <button id="gear-next" type="button" disabled>Next</button>
+    </details>
+    <button id="equip-industrial" type="button" disabled>Equip Industrial EVA set</button>
+    <button id="save-outfit" disabled>Save editor outfit</button>
+    <p id="outfit-status" role="status"></p>
+  </details>
+  <h3>Tablet armor sets</h3>
+  <label>Default armor set <select id="default-armor-set" disabled><option value="">Editor outfit</option></select></label>
+  <p id="default-armor-status" role="status"></p>
+  <label>Armor set name (optional for one ZIP) <input id="armor-set-name" maxlength="64"></label>
+  <label>SC Dressing Room Blender exports <input id="armor-set-zip" type="file" accept=".zip,application/zip" multiple></label>
+  <button id="import-armor-set" type="button" disabled>Import armor sets</button>
+  <p id="armor-set-status" role="status"></p>
+  <ul id="armor-import-errors" aria-label="Import errors" hidden></ul>
+  <ul id="armor-set-list" aria-label="Imported armor sets"></ul>
+  <dialog id="edit-armor-set" aria-labelledby="edit-armor-title">
+    <form id="edit-armor-form">
+      <h2 id="edit-armor-title"></h2>
+      <label id="rename-armor-label">New name <input id="rename-armor-name" maxlength="64"></label>
+      <p id="delete-armor-message" hidden></p>
+      <p id="edit-armor-error" role="alert"></p>
+      <button id="edit-armor-cancel" type="button">Cancel</button>
+      <button id="edit-armor-submit" type="submit"></button>
+    </form>
+  </dialog>
+</section>
+<section><h2>PNG library</h2>
+<label>Apply to <select id="destination"><option value="item">Selected item</option><option value="background">Background</option></select></label>
+<label>Backdrop fill <input id="background" type="color"></label>
+<input id="search" type="search" aria-label="Search local PNG library" placeholder="Search PNGs">
+<select id="filter" aria-label="PNG style"><option value="">All styles</option><option>military</option><option>civilian</option><option>industrial</option><option>space</option><option>imported</option></select>
+<label for="upload">Import your PNG</label><input id="upload" type="file" accept="image/png">
+<div id="assets"></div>
+</section>
+</aside>
+</main>
+<dialog id="copy-dialog">
+  <form id="copy-form">
+    <h2>Duplicate cockpit preset</h2>
+    <label>New name <input id="copy-name" maxlength="40" required autofocus></label>
+    <p id="copy-error" role="alert"></p>
+    <button id="copy-save">Create copy</button> <button type="button" id="copy-cancel">Cancel</button>
+  </form>
+</dialog>
+<dialog id="rename-dialog" aria-labelledby="rename-heading">
+  <form id="rename-form">
+    <h2 id="rename-heading">Rename cockpit preset</h2>
+    <label>New name <input id="rename-name" maxlength="40" required autofocus></label>
+    <p id="rename-error" role="alert"></p>
+    <button id="rename-save">Save name</button>
+    <button type="button" id="rename-cancel">Cancel</button>
+  </form>
+</dialog>
+<dialog id="delete-dialog" aria-labelledby="delete-heading">
+  <form id="delete-form">
+    <h2 id="delete-heading">Delete cockpit preset?</h2>
+    <p id="delete-message"></p>
+    <p id="delete-error" role="alert"></p>
+    <button type="button" id="delete-cancel" autofocus>Cancel</button>
+    <button id="delete-confirm">Delete preset</button>
+  </form>
+</dialog>
+<footer><small class="model-credit" id="outfit-model-credit" hidden></small></footer>

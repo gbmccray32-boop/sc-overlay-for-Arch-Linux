@@ -12,6 +12,61 @@ baseline, current target, field result, open problem, or next step changes.
 
 Do not convert one label into another without new evidence.
 
+## iPad2 fleet models and live Flight MFD telemetry
+
+Flight MFD selects one of 14 local FleetYards models by CIG ship identity.
+These cover the 13 exported fleet entries and the C1 Spirit seen in live telemetry.
+Gabe clarified that permission applies to all ships on FleetYards for this
+personal dashboard. Each selected hull links to its FleetYards page and shows
+CIG attribution. The hulls are translucent white and the assets stay in the
+local profile. The Merchantman replaces the schematic, the M60 replaces the
+M50 reference, and the exact 600i Explorer keeps its own identity when the
+class is shared with Touring.
+
+Flight MFD uses the SDK's optional sea-level altitude to determine if there
+is a planetary reference. When present, the hull follows compass heading and
+the speed-derived climb angle. When absent, the hull remains level facing
+000° and the reported heading readout is unavailable.
+
+**Field verified:** Gabe confirmed the local translucent Liberator and both credits
+on physical iPad2. Front filled independently while Aft stayed empty. The opposite
+group test showed Front, Aft, and Left at zero while Right stayed full. Right and
+Left also changed independently.
+
+**Automated verified:** iPad2 uses a paired, client-restricted server-sent event
+stream on the local HTTPS listener. Telemetry is emitted when CIG delivers a frame,
+with a polling fallback. A paired browser measured 19.5 shield updates per second
+from a 20 Hz fixture and verified all four faces, linked credit, and local model
+switching. The direct Star Citizen under Wine sample measured 19.1 frames per
+second. The deployed stream returned 403 to an unapproved source. The fleet update
+passed all 23 tablet tests and the paired browser verified 14 local hulls and links,
+independent shields, and a 127° heading and 30° climb returning to level 000° when
+altitude disappeared. The fixture measured 19.5 updates per second. The live C1
+reported a 50° near-planet heading at 4,078 m. Physical Safari cadence remains
+unmeasured. A separate browser test received all 80 heading changes with shield values held constant, measuring 18.5 heading
+redraws per second across the test window from the nominal 20 Hz stream.
+
+The 3D hull now rotates on a separate composited layer. The heading transition
+spans 65 ms and takes the short path across 000° while shields still draw on
+telemetry arrival. Missing planetary reference resets the hull immediately to
+000°. The paired browser observed intermediate frames and the correct transition
+from 359° to 001°, checked the space reset and independent shield colors, and
+measured 19.1 heading redraws per second from the nominal 20 Hz stream. All 23
+tablet tests passed.
+
+**Live telemetry verified:** The C1 Spirit turned from 038° through north to
+342° with planetary altitude present. On departure the last planet-relative
+reading was 346° at 78,301 m, then both heading and altitude were unavailable
+for at least 40 consecutive live frames.
+
+**Field verified:** Gabe confirmed that in Safari on physical iPad2, the C1
+hull turned smoothly near the planet and pointed straight up at 000° on
+returning to space.
+
+The game's runtime action list exposes shield power on, off, and toggle. It
+exposes no per-face strength allocation action. The iPad2 dashboard remains
+read-only.
+
 ## Preview 10 local tablet and Twitch field checks
 
 - **iPad2:** Mission Brief opens the Mission & Blueprint Tracker. Safari

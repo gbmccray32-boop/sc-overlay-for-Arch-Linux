@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mining &amp; Salvage MFD · ArchVerse</title>
+<style nonce="STYLE_NONCE">
+ARCHVERSE_WINDOW_STYLES
+:root { color-scheme: dark; font: 16px var(--sans); background: var(--menu-bg, #10171e); color: var(--cyan-text); }
+body { max-width: 1180px; margin: auto; padding: max(20px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 24px max(18px, env(safe-area-inset-left)); }
+[hidden] { display: none !important; }
+header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+h1 { color: var(--title); margin: 0; font: 700 clamp(24px, 4vw, 36px) "Space Grotesk", var(--sans); }
+h2 { margin: 0 0 14px; border-bottom: 1px solid var(--divider); padding-bottom: 8px; color: var(--title); font-size: 15px; text-transform: uppercase; letter-spacing: .12em; }
+h2::before { content: "◆"; color: var(--cyan-bright); margin-right: 9px; }
+#cockpit { padding: clamp(10px, 2vw, 20px); }
+.tablet-window.wpanel { border-width: 1px; border-style: solid; border-radius: 12px; --panel-blur: 3px; }
+main { display: grid; gap: 12px; }
+article, form { position: relative; padding: 16px; min-width: 0; }
+.scan-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 16px; }
+aside { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 12px; }
+p { margin: .55em 0; overflow-wrap: anywhere; }
+small, dt, #link-status { color: var(--cyan-dim); }
+#signature { color: var(--gold); font: 700 clamp(30px, 6vw, 58px) "Space Grotesk", var(--sans); font-variant-numeric: tabular-nums; margin: 0; }
+#mode { color: var(--gold); font-size: 24px; }
+#contact-age[data-old="true"] { color: var(--gold); }
+.target-hit { color: var(--gold); font-weight: 700; }
+#matches, #jobs { padding-left: 1.2em; }
+li { margin: .45em 0; overflow-wrap: anywhere; }
+dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 0; }
+dd { margin: 4px 0 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+button, input { font: inherit; min-height: 42px; max-width: 100%; box-sizing: border-box; }
+header a { color: var(--cyan-text); background: var(--menu-bg); border: 1px solid var(--divider); border-radius: 6px; padding: 10px 12px; text-decoration: none; }
+header a:focus-visible { outline: 2px solid var(--cyan-bright); }
+button { color: var(--cyan-text); background: var(--menu-bg); border: 1px solid var(--divider); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+button[aria-pressed="true"] { border-color: var(--cyan-bright); }
+#filter { display: block; width: 100%; max-width: 420px; margin-top: 6px; padding: 6px; }
+fieldset { margin: 12px 0 0; border: 0; padding: 0; min-inline-size: 0; }
+legend { padding: 0; }
+#targets { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(106px, 100%), 1fr)); gap: 6px; }
+#targets label { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px; font-size: .875rem; background: var(--menu-bg); border: 1px solid var(--divider); border-radius: 5px; cursor: pointer; }
+#targets label > span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; -webkit-text-size-adjust: 100%; }
+#targets input { flex: none; accent-color: var(--cyan-bright); }
+#targets label.selected { border-color: var(--cyan); color: var(--cyan-bright); }
+details { margin-top: 14px; }
+summary { cursor: pointer; }
+@media (max-width: 690px) { .scan-layout, aside { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<script src="/resource.js" type="module"></script>
+</head>
+<body>
+<header>
+  <h1>Mining &amp; Salvage MFD</h1>
+  <a href="/hauling" id="open-hauling" hidden>Hauling MFD →</a>
+  <button id="ore-audio" type="button" aria-pressed="false" disabled hidden>Ore callouts muted</button>
+  <button id="awake" type="button" aria-pressed="false" hidden>Keep screen awake</button>
+  <small id="link-status" role="status">Connecting…</small>
+</header>
+<form id="pairing" class="tablet-window wpanel" hidden>
+  <label for="key">iPad4 pairing key from ArchVerse on your PC</label>
+  <input id="key" type="password" required maxlength="128" autocomplete="off" autocapitalize="none" spellcheck="false">
+  <button type="submit">Pair iPad4</button>
+  <p id="pair-error" role="alert"></p>
+</form>
+<section id="cockpit" class="tablet-window wpanel" hidden>
+  <main>
+    <article class="tablet-window wpanel">
+      <div class="scan-layout">
+        <section aria-labelledby="scan-heading">
+          <h2 id="scan-heading">Mining Resource Scanning</h2>
+          <small>ArchVerse signature scanner · Screen OCR</small>
+          <p id="signature">—</p>
+          <p id="verdict">Waiting for a scan…</p>
+          <small id="contact-age"></small>
+          <ul id="matches" hidden></ul>
+        </section>
+        <section aria-labelledby="targets-heading">
+          <h2 id="targets-heading">Resource targets</h2>
+          <label for="filter">Find a resource</label>
+          <input id="filter" type="search" autocomplete="off" placeholder="Filter the scanner catalog">
+          <p id="target-status" role="status"></p>
+          <fieldset id="target-picker" disabled>
+            <legend>Resources to watch</legend>
+            <div id="targets"></div>
+          </fieldset>
+        </section>
+      </div>
+    </article>
+    <aside>
+      <article class="tablet-window wpanel">
+        <h2>Operations</h2>
+        <small>CIG Game Telemetry</small>
+        <p id="mode">—</p>
+        <dl id="operations"></dl>
+      </article>
+      <article class="tablet-window wpanel">
+        <h2>Vehicle &amp; location</h2>
+        <p id="vehicle">—</p>
+        <p id="location"></p>
+        <dl id="vehicle-data"></dl>
+        <details id="power" hidden><summary>System power</summary><dl></dl></details>
+      </article>
+      <article class="tablet-window wpanel">
+        <h2>Refinery</h2>
+        <small>ArchVerse scanner</small>
+        <p id="refinery-status">Waiting for scanner…</p>
+        <ul id="jobs" hidden></ul>
+      </article>
+    </aside>
+  </main>
+</section>
+</body>
+</html>

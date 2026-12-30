@@ -1,0 +1,17 @@
+{
+  "name": "archverse-tablet",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "1.14.7",
+    "@grpc/proto-loader": "0.8.1",
+    "esbuild": "0.27.3",
+    "gltfpack": "1.0.0",
+    "three": "0.183.2"
+  }
+}
